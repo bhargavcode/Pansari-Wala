@@ -17,7 +17,7 @@ java {
 }
 
 application {
-    mainClass.set("org.bhargav.pansariwala.server.ApplicationKt")
+    mainClass.set("org.bhargav.jansho.server.ApplicationKt")
     applicationDefaultJvmArgs = listOf(
         "-Djdk.tls.client.protocols=TLSv1.2",
     )
@@ -29,7 +29,7 @@ tasks.shadowJar {
     archiveVersion.set("")
     mergeServiceFiles()
     manifest {
-        attributes["Main-Class"] = "org.bhargav.pansariwala.server.ApplicationKt"
+        attributes["Main-Class"] = "org.bhargav.jansho.server.ApplicationKt"
     }
 }
 

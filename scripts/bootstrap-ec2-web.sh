@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # One-time EC2 setup: nginx + TLS + static web root for jansho.com
 # Usage: sudo bash scripts/bootstrap-ec2-web.sh [domain] [deploy_user] [web_root]
-# Example: sudo bash scripts/bootstrap-ec2-web.sh jansho.com ec2-user /var/www/pansariwala
+# Example: sudo bash scripts/bootstrap-ec2-web.sh jansho.com ec2-user /var/www/jansho
 set -euo pipefail
 
 DOMAIN="${1:-jansho.com}"
 DEPLOY_USER="${2:-${SUDO_USER:-ec2-user}}"
-WEB_ROOT="${3:-/var/www/pansariwala}"
+WEB_ROOT="${3:-/var/www/jansho}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NGINX_TEMPLATE="$SCRIPT_DIR/nginx-pansariwala.conf"
+NGINX_TEMPLATE="$SCRIPT_DIR/nginx-jansho.conf"
 
 echo "Domain: $DOMAIN"
 echo "Deploy user: $DEPLOY_USER"
@@ -32,7 +32,7 @@ mkdir -p "$WEB_ROOT" /var/www/certbot
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$WEB_ROOT"
 
 sed -e "s/DOMAIN/${DOMAIN}/g" -e "s|WEB_ROOT|${WEB_ROOT}|g" "$NGINX_TEMPLATE" \
-  > "/etc/nginx/conf.d/pansariwala.conf"
+  > "/etc/nginx/conf.d/jansho.conf"
 
 # Placeholder page until first CI web deploy
 cat > "${WEB_ROOT}/index.html" <<EOF
@@ -41,9 +41,9 @@ cat > "${WEB_ROOT}/index.html" <<EOF
 EOF
 chown "$DEPLOY_USER:$DEPLOY_USER" "${WEB_ROOT}/index.html"
 
-install -m 0755 "$SCRIPT_DIR/pansari-publish-web.sh" /usr/local/bin/pansari-publish-web
-SUDOERS_FILE="/etc/sudoers.d/pansari-web"
-echo "${DEPLOY_USER} ALL=(root) NOPASSWD: /usr/local/bin/pansari-publish-web" > "$SUDOERS_FILE"
+install -m 0755 "$SCRIPT_DIR/jansho-publish-web.sh" /usr/local/bin/jansho-publish-web
+SUDOERS_FILE="/etc/sudoers.d/jansho-web"
+echo "${DEPLOY_USER} ALL=(root) NOPASSWD: /usr/local/bin/jansho-publish-web" > "$SUDOERS_FILE"
 chmod 440 "$SUDOERS_FILE"
 echo "Wrote $SUDOERS_FILE"
 

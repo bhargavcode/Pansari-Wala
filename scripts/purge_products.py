@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Delete every master product, every shop product and all product images in S3. No backup.
 
-Run on the EC2 API host (reads /opt/pansari/env; S3 via the instance role or env keys):
+Run on the EC2 API host (reads /opt/jansho/env; S3 via the instance role or env keys):
   python3 -m venv /tmp/purge && /tmp/purge/bin/pip install -q pymongo boto3
   /tmp/purge/bin/python purge_products.py            # dry run: counts only
   /tmp/purge/bin/python purge_products.py --apply    # delete
@@ -17,10 +17,10 @@ import urllib.parse
 import boto3
 from pymongo import MongoClient
 
-ENV_FILE = "/opt/pansari/env"
-ATLAS_USER = "pansariwala"
-ATLAS_HOST = "pansariwala.nl9gm4j.mongodb.net"
-ATLAS_APP = "pansariwala"
+ENV_FILE = "/opt/jansho/env"
+ATLAS_USER = "jansho"
+ATLAS_HOST = "jansho.nl9gm4j.mongodb.net"
+ATLAS_APP = "jansho"
 S3_PREFIXES = ["master/product-images/", "shops/product-images/"]
 
 
@@ -43,7 +43,7 @@ def mongo_uri(env):
 
 
 def purge_mongo(env, apply):
-    db = MongoClient(mongo_uri(env))[env.get("MONGODB_DB", "pansariwala")]
+    db = MongoClient(mongo_uri(env))[env.get("MONGODB_DB", "jansho")]
     targets = [
         ("master_products", {}),
         ("products", {}),
@@ -67,7 +67,7 @@ def purge_s3(env, apply):
         aws_access_key_id=env.get("AWS_ACCESS_KEY_ID"),
         aws_secret_access_key=env.get("AWS_SECRET_ACCESS_KEY"),
     )
-    bucket = env.get("S3_BUCKET", "pansariwala-assets")
+    bucket = env.get("S3_BUCKET", "jansho-assets")
     for prefix in S3_PREFIXES:
         total = 0
         for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):

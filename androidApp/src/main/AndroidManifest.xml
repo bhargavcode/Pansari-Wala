@@ -24,7 +24,7 @@
     </queries>
 
     <application
-        android:name=".PansariApplication"
+        android:name=".JanshoApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -46,7 +46,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name="org.bhargav.pansariwala.notification.PansariMessagingService"
+            android:name="org.bhargav.jansho.notification.JanshoMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -54,12 +54,12 @@
         </service>
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.pansari.fileprovider"
+            android:authorities="${applicationId}.jansho.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/pansari_file_paths" />
+                android:resource="@xml/jansho_file_paths" />
         </provider>
         <!-- Installs the Play services photo picker backport on API 24-29 (PickVisualMedia). -->
         <service

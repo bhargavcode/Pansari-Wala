@@ -24,11 +24,11 @@ dependencies {
 }
 
 android {
-    namespace = "org.bhargav.pansariwala"
+    namespace = "org.bhargav.jansho"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "org.bhargav.pansariwala"
+        applicationId = "org.bhargav.jansho"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         val ciVersionCode = providers.environmentVariable("VERSION_CODE").orNull?.toIntOrNull()
@@ -49,19 +49,19 @@ android {
     productFlavors {
         create("pos") {
             dimension = "product"
-            applicationId = "org.bhargav.pansariwala"
+            applicationId = "org.bhargav.jansho"
             resValue("string", "app_name", "Jansho PoS")
             buildConfigField("String", "APP_PRODUCT", "\"POS\"")
         }
         create("user") {
             dimension = "product"
-            applicationId = "org.bhargav.pansariwala.user"
+            applicationId = "org.bhargav.jansho.user"
             resValue("string", "app_name", "Jansho")
             buildConfigField("String", "APP_PRODUCT", "\"USER\"")
         }
         create("delivery") {
             dimension = "product"
-            applicationId = "org.bhargav.pansariwala.delivery"
+            applicationId = "org.bhargav.jansho.delivery"
             resValue("string", "app_name", "Jansho Partner")
             buildConfigField("String", "APP_PRODUCT", "\"DELIVERY\"")
         }
@@ -100,11 +100,11 @@ android {
         }
         return null
     }
-    val defaultKeystore = file("pansariwala.jks").takeIf { it.exists() }
+    val defaultKeystore = file("jansho.jks").takeIf { it.exists() }
     val keystorePath = signingValue("ANDROID_KEYSTORE_FILE", "ANDROID_KEYSTORE_FILE", "storeFile")
         ?: defaultKeystore?.absolutePath
     val keystorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEYSTORE_PASSWORD", "storePassword")
-    val keyAlias = signingValue("ANDROID_KEY_ALIAS", "ANDROID_KEY_ALIAS", "keyAlias") ?: "pansariwala"
+    val keyAlias = signingValue("ANDROID_KEY_ALIAS", "ANDROID_KEY_ALIAS", "keyAlias") ?: "jansho"
     val keyPassword = signingValue("ANDROID_KEY_PASSWORD", "ANDROID_KEY_PASSWORD", "keyPassword")
         ?: keystorePassword
     val hasReleaseSigning =
@@ -115,7 +115,7 @@ android {
             !keyPassword.isNullOrBlank()
     if (!hasReleaseSigning) {
         logger.warn(
-            "Android Studio Run will use the debug keystore (Firebase OTP needs pansariwala.jks). " +
+            "Android Studio Run will use the debug keystore (Firebase OTP needs jansho.jks). " +
                 "Add ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD to local.properties or androidApp/keystore.properties.",
         )
     }

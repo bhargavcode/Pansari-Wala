@@ -1,21 +1,59 @@
 {
   "project_info": {
-    "project_number": "1047763190940",
-    "project_id": "pansariwala-5f4b4",
-    "storage_bucket": "pansariwala-5f4b4.firebasestorage.app"
+    "project_number": "272408187713",
+    "project_id": "jansho",
+    "storage_bucket": "jansho.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1047763190940:android:afecc2df11f55105a21959",
+        "mobilesdk_app_id": "1:272408187713:android:6ef03a429114617979c7c0",
         "android_client_info": {
-          "package_name": "org.bhargav.pansariwala"
+          "package_name": "org.bhargav.jansho"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAuh8VVFsquRigomZodOTBb9G-e1TIUZSo"
+          "current_key": "AIzaSyBQMaUWU7eRxtbYx9kippT7_DVPq3clIVQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272408187713:android:e445ecd1c75c2b4479c7c0",
+        "android_client_info": {
+          "package_name": "org.bhargav.jansho.delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQMaUWU7eRxtbYx9kippT7_DVPq3clIVQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272408187713:android:e02619d21b8d1c8b79c7c0",
+        "android_client_info": {
+          "package_name": "org.bhargav.jansho.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQMaUWU7eRxtbYx9kippT7_DVPq3clIVQ"
         }
       ],
       "services": {

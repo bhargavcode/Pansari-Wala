@@ -4,9 +4,9 @@ Four products share one Kotlin codebase and one Ktor backend.
 
 | Product | Who | Android flavor | applicationId | iOS switch |
 |---|---|---|---|---|
-| PoS | Shop owner / cashier | `pos` | `org.bhargav.pansariwala` | `PansariProduct=POS` |
-| User / Market | Customer | `user` | `org.bhargav.pansariwala.user` | `PansariProduct=USER` |
-| Delivery partner | E-rickshaw rider | `delivery` | `org.bhargav.pansariwala.delivery` | `PansariProduct=DELIVERY` |
+| PoS | Shop owner / cashier | `pos` | `org.bhargav.jansho` | `JanshoProduct=POS` |
+| User / Market | Customer | `user` | `org.bhargav.jansho.user` | `JanshoProduct=USER` |
+| Delivery partner | E-rickshaw rider | `delivery` | `org.bhargav.jansho.delivery` | `JanshoProduct=DELIVERY` |
 | Server | Platform | `:server` | n/a | n/a |
 
 ## Stacks
@@ -69,7 +69,7 @@ Four products share one Kotlin codebase and one Ktor backend.
 | `PASSWORD_SALT` | server env | Shop/admin password hash = SHA-256(salt + password). Upgrade to bcrypt/argon2 before production. |
 | `RAZORPAY_KEY_SECRET` | server env **only** | Used to create orders (Basic auth) and verify checkout signatures. |
 | `RAZORPAY_KEY_ID` | server + public `/config/public` | Safe to expose to the User Android SDK. |
-| `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` | server env **only** (GitHub secrets → `/opt/pansari/env` on deploy; locally `server/.env`, gitignored) | Cashfree UPI checkout, webhook HMAC, refunds, Easy Split. |
+| `CASHFREE_APP_ID` / `CASHFREE_SECRET_KEY` | server env **only** (GitHub secrets → `/opt/jansho/env` on deploy; locally `server/.env`, gitignored) | Cashfree UPI checkout, webhook HMAC, refunds, Easy Split. |
 | `CASHFREE_ENV` | server env | `sandbox` (default; UPI link is a payment simulator page) or `production`. |
 | `PUBLIC_API_BASE_URL` | server env | HTTPS API origin for the Cashfree webhook (`/payments/cashfree/webhook`). |
 | `FIREBASE_PROJECT_ID` | server env | Token `aud`/`iss` must match. |
@@ -91,7 +91,7 @@ Four products share one Kotlin codebase and one Ktor backend.
 ## Run locally
 
 ```bash
-# API (MongoDB Atlas cluster pansariwala)
+# API (MongoDB Atlas cluster jansho)
 AUTH_DEV_MODE=true MONGODB_PASSWORD='your-db-password' ./gradlew :server:run
 
 # PoS
@@ -113,15 +113,15 @@ Dev customer OTP: **123456**. Seed shops: Bhargav Kirana (`shop_1`) near 28.6139
 ```
 PORT=8080
 JWT_SECRET=
-JWT_ISSUER=pansariwala
+JWT_ISSUER=jansho
 MONGODB_PASSWORD=
 # or full SRV URI (overrides user/host/password):
-# MONGODB_URI=mongodb+srv://pansariwala:<db_password>@pansariwala.nl9gm4j.mongodb.net/?appName=pansariwala
-MONGODB_DB=pansariwala
+# MONGODB_URI=mongodb+srv://jansho:<db_password>@jansho.nl9gm4j.mongodb.net/?appName=jansho
+MONGODB_DB=jansho
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 FIREBASE_PROJECT_ID=
-FCM_SERVICE_ACCOUNT_FILE=/etc/pansariwala/firebase-sa.json
+FCM_SERVICE_ACCOUNT_FILE=/etc/jansho/firebase-sa.json
 AUTH_DEV_MODE=true
 PASSWORD_SALT=
 ```
@@ -142,4 +142,4 @@ PASSWORD_SALT=
 - ML Kit / Vision OCR for number plates (format regex is enforced today)
 - FCM data payloads so notification tap opens `OrderDetails` / `IncomingOffer`
 - bcrypt, HTTPS, rate limits, signed image URLs, Razorpay webhooks
-- Three Xcode schemes copying `PansariProduct` USER / DELIVERY / POS
+- Three Xcode schemes copying `JanshoProduct` USER / DELIVERY / POS

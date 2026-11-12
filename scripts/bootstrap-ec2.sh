@@ -56,7 +56,7 @@ fi
 
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$DEPLOY_PATH"
 
-UNIT_SRC="$SCRIPT_DIR/pansari-server.service"
+UNIT_SRC="$SCRIPT_DIR/jansho-server.service"
 UNIT_DST="/etc/systemd/system/${SERVICE_NAME}.service"
 sed "s/^User=.*/User=${DEPLOY_USER}/" "$UNIT_SRC" | sed "s|/opt/pansari|${DEPLOY_PATH}|g" > "$UNIT_DST"
 

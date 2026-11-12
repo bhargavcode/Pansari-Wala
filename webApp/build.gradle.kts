@@ -8,7 +8,7 @@ plugins {
 }
 
 compose.resources {
-    packageOfResClass = "org.bhargav.pansariwala.web.resources"
+    packageOfResClass = "org.bhargav.jansho.web.resources"
 }
 
 kotlin {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Upload webApp JS dist to EC2 and reload nginx.
 # Required env: EC2_HOST, EC2_USER, EC2_SSH_KEY_PATH
-# Optional: EC2_WEB_ROOT (default /var/www/pansariwala)
+# Optional: EC2_WEB_ROOT (default /var/www/jansho)
 set -euo pipefail
 
 : "${EC2_HOST:?EC2_HOST is required}"
@@ -51,7 +51,7 @@ if ! ssh "${SSH_OPTS[@]}" -o BatchMode=yes "${EC2_USER}@${EC2_HOST}" "true"; the
   exit 255
 fi
 
-REMOTE_TMP="/tmp/pansariwala-web-$$"
+REMOTE_TMP="/tmp/jansho-web-$$"
 echo "Uploading $DIST_DIR -> ${EC2_USER}@${EC2_HOST}:${REMOTE_TMP} (root ${EC2_WEB_ROOT})"
 ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" "rm -rf '${REMOTE_TMP}' && mkdir -p '${REMOTE_TMP}'"
 scp -r "${SSH_OPTS[@]}" "${DIST_DIR}/." "${EC2_USER}@${EC2_HOST}:${REMOTE_TMP}/"
@@ -72,13 +72,13 @@ if [[ -z "\$NGINX_BIN" && -x /usr/sbin/nginx ]]; then
 fi
 if [[ -n "\$NGINX_BIN" ]]; then
   # The app sends X-App-Language on every API call; nginx owns CORS, so its preflight must allow it.
-  NGINX_CONF=/etc/nginx/conf.d/pansariwala.conf
+  NGINX_CONF=/etc/nginx/conf.d/jansho.conf
   if [[ -f "\$NGINX_CONF" ]] && ! grep -q 'X-App-Language' "\$NGINX_CONF"; then
-    sudo cp "\$NGINX_CONF" /tmp/pansariwala.conf.bak
+    sudo cp "\$NGINX_CONF" /tmp/jansho.conf.bak
     sudo sed -i 's/Access-Control-Allow-Headers "Authorization, Content-Type, Accept"/Access-Control-Allow-Headers "Authorization, Content-Type, Accept, X-App-Language"/g' "\$NGINX_CONF"
     if ! sudo "\$NGINX_BIN" -t; then
       echo "nginx CORS patch failed validation; restoring previous config" >&2
-      sudo cp /tmp/pansariwala.conf.bak "\$NGINX_CONF"
+      sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
     fi
   fi
   sudo "\$NGINX_BIN" -t

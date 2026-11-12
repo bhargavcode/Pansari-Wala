@@ -264,7 +264,7 @@ jobs:
       - name: Upload server JAR
         uses: actions/upload-artifact@v4
         with:
-          name: pansari-server-jar-${{ github.run_id }}
+          name: jansho-server-jar-${{ github.run_id }}
           path: server/build/libs/pansari-server-all.jar
           if-no-files-found: error
           retention-days: 90
@@ -324,8 +324,8 @@ jobs:
             const keep = 5;
             // Android uploads one artifact per flavor (3 per run).
             const keepFor = (prefix) => (prefix === 'android-apks-' ? keep * 3 : keep);
-            const prefixes = ['android-apks-', 'web-js-dist-', 'pansari-server-jar-'];
-            const legacyNames = ['android-apks', 'web-js-dist', 'pansari-server-jar'];
+            const prefixes = ['android-apks-', 'web-js-dist-', 'jansho-server-jar-'];
+            const legacyNames = ['android-apks', 'web-js-dist', 'jansho-server-jar'];
             const all = await github.paginate(github.rest.actions.listArtifactsForRepo, {
               owner: context.repo.owner,
               repo: context.repo.repo,

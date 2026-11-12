@@ -6,7 +6,7 @@
 
     <application>
         <service
-            android:name="org.bhargav.pansariwala.platform.PartnerLocationService"
+            android:name="org.bhargav.jansho.platform.PartnerLocationService"
             android:exported="false"
             android:foregroundServiceType="location"
             android:stopWithTask="false" />

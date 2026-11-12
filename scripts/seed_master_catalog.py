@@ -46,7 +46,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from PIL import Image
 
-USER_AGENT = "PansariWala-catalog-seed/2.0 (master catalog import; admin@jansho.com)"
+USER_AGENT = "JanshoWala-catalog-seed/2.0 (master catalog import; admin@jansho.com)"
 OFF_SEARCH_URL = "https://search.openfoodfacts.org/search"
 CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".catalog-cache")
 CACHE_FILE = os.path.join(CACHE_DIR, "catalog_v2.json")

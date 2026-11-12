@@ -17,7 +17,7 @@ room {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "pansariwala.shared.generated.resources"
+    packageOfResClass = "org.bhargav.jansho.generated.resources"
 }
 
 kotlin {
@@ -48,7 +48,7 @@ kotlin {
     }
 
     android {
-        namespace = "org.bhargav.pansariwala.shared"
+        namespace = "org.bhargav.jansho.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 

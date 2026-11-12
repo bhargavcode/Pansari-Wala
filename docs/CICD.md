@@ -26,18 +26,18 @@ server_enabled = true
 |---|---|
 | **android** | Matrix of 3 parallel jobs (pos/user/delivery), each debug + release → artifact `android-apks-<flavor>`; release APK pushed to Firebase App Distribution in the same job |
 | **web** | JS browser dist → artifact `web-js-dist`, then SCP to EC2 web root + `nginx reload` (skips if EC2 secrets missing) |
-| **server** | Fat JAR `pansari-server-all.jar` → artifact `pansari-server-jar`, then SCP to EC2 + `systemctl restart` (skips if EC2 secrets missing) |
+| **server** | Fat JAR `jansho-server-all.jar` → artifact `jansho-server-jar`, then SCP to EC2 + `systemctl restart` (skips if EC2 secrets missing) |
 
 Release `lintVital` is skipped on CI (`CI` env var) to keep runs ≲5 min; run lint locally.
 | **ios** | Placeholder only — runs only when dispatch `build_ios=true` (exits until implemented) |
 
-## Your environment (Pansari)
+## Your environment (Jansho)
 
 | Setting | Value |
 |---|---|
 | EC2 host | `16.4.81.103` (Elastic IP) |
 | EC2 user | `ec2-user` |
-| Deploy path | `/opt/pansari` |
+| Deploy path | `/opt/pansari` (live host; public URL is still `https://api.jansho.com`) |
 | Service | `pansari-server` |
 | API (release APKs) | `https://api.jansho.com` |
 | Web (marketing + admin) | `https://jansho.com` |
@@ -46,14 +46,14 @@ Bootstrap on the instance (Amazon Linux):
 
 ```bash
 sudo bash scripts/bootstrap-ec2.sh ec2-user
-sudo nano /opt/pansari/env
-sudo systemctl start pansari-server
+sudo nano /opt/jansho/env
+sudo systemctl start jansho-server
 ```
 
 ## One-time GitHub secrets
 
 Repo → **Settings → Secrets and variables → Actions**  
-(`https://github.com/bhargavcode/Pansari-Wala/settings/secrets/actions`)
+(`https://github.com/bhargavcode/Jansho-Wala/settings/secrets/actions`)
 
 ### Android (optional until you need signed release)
 
@@ -72,19 +72,19 @@ Without keystore secrets, **release** builds are unsigned locally; CI requires `
 | Build type | Keystore | API URL |
 |---|---|---|
 | **debug** | debug / Firebase-matching if jks present | `https://api.jansho.com` |
-| **release** | `pansariwala.jks` (production) | `https://api.jansho.com` (`API_BASE_URL` secret/env override) |
+| **release** | `jansho.jks` (production) | `https://api.jansho.com` (`API_BASE_URL` secret/env override) |
 
-CI keeps the **latest 5** artifact sets per type (`android-apks-*`, `web-js-dist-*`, `pansari-server-jar-*`); older runs are deleted automatically.
+CI keeps the **latest 5** artifact sets per type (`android-apks-*`, `web-js-dist-*`, `jansho-server-jar-*`); older runs are deleted automatically.
 
 ### Download builds after a successful run
 
-1. Open [GitHub Actions](https://github.com/bhargavcode/Pansari-Wala/actions/workflows/ci-cd.yml)
+1. Open [GitHub Actions](https://github.com/bhargavcode/Jansho-Wala/actions/workflows/ci-cd.yml)
 2. Click the green **CI/CD** run for your commit
 3. Scroll to **Artifacts** at the bottom of the run page
 4. Download:
    - `android-apks-<run_id>` — all 6 APKs (pos/user/delivery × debug/release)
    - `web-js-dist-<run_id>` — web JS bundle
-   - `pansari-server-jar-<run_id>` — server fat JAR
+   - `jansho-server-jar-<run_id>` — server fat JAR
 
 Direct path pattern: **Actions → CI/CD run → Artifacts → Download zip**
 
@@ -106,13 +106,13 @@ Direct path pattern: **Actions → CI/CD run → Artifacts → Download zip**
 
 ```bash
 sudo bash scripts/bootstrap-ec2.sh ec2-user
-sudo nano /opt/pansari/env                  # fill JWT/Mongo/Razorpay
+sudo nano /opt/jansho/env                  # fill JWT/Mongo/Razorpay
 ```
 
-This installs `scripts/pansari-server.service`, creates `/opt/pansari/env`, and allows passwordless `systemctl restart` for the deploy user.
+This installs `scripts/jansho-server.service`, creates `/opt/jansho/env`, and allows passwordless `systemctl restart` for the deploy user.
 
 3. Open the instance security group: **TCP 22 from 0.0.0.0/0** so GitHub Actions can SSH (home-IP-only SSH causes `Connection timed out`). Also open **80/443** for nginx (and **8080** only until TLS is on).
-4. After the first CI deploy (or manual `scp` of the JAR): `sudo systemctl start pansari-server`
+4. After the first CI deploy (or manual `scp` of the JAR): `sudo systemctl start jansho-server`
 
 ## Local commands (same as CI)
 
@@ -127,11 +127,11 @@ This installs `scripts/pansari-server.service`, creates `/opt/pansari/env`, and 
 
 # Server fat JAR
 ./gradlew :server:shadowJar
-# → server/build/libs/pansari-server-all.jar
+# → server/build/libs/jansho-server-all.jar
 
 # Manual deploy
 EC2_HOST=... EC2_USER=... EC2_SSH_KEY_PATH=~/.ssh/key.pem \
-  EC2_DEPLOY_PATH=/opt/pansari ./scripts/deploy-server.sh
+  EC2_DEPLOY_PATH=/opt/jansho ./scripts/deploy-server.sh
 ```
 
 Release API URL locally:
@@ -144,7 +144,7 @@ API_BASE_URL=https://api.example.com ./gradlew :androidApp:assembleUserRelease
 
 Not auto-built. When ready:
 
-1. Three Xcode schemes with `PansariProduct` = `POS` / `USER` / `DELIVERY`
+1. Three Xcode schemes with `JanshoProduct` = `POS` / `USER` / `DELIVERY`
 2. Signing secrets / Fastlane Match
 3. Replace the `ios` job placeholder in `ci-cd.yml` with `xcodebuild` archive + IPA upload
 

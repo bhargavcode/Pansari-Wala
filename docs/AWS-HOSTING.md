@@ -15,8 +15,8 @@ DNS (Hostinger parking NS) → A records → Elastic IP 16.4.81.103
    │
    ▼
 EC2 + nginx (443)
-   ├── jansho.com     → /var/www/pansariwala (static JS SPA)
-   └── api.jansho.com → proxy → localhost:8080 (pansari-server)
+   ├── jansho.com     → /var/www/jansho (static JS SPA)
+   └── api.jansho.com → proxy → localhost:8080 (jansho-server)
 ```
 
 ## DNS (keep current nameservers)
@@ -49,15 +49,15 @@ Elastic IP **`16.4.81.103`** must stay attached to the EC2 instance.
 
 ```bash
 sudo bash scripts/bootstrap-ec2.sh ec2-user
-sudo nano /opt/pansari/env
+sudo nano /opt/jansho/env
 ```
 
-Required in `/opt/pansari/env`:
+Required in `/opt/jansho/env`:
 
 ```bash
 ADMIN_USERNAME=bhargav
 ADMIN_PASSWORD=<set-on-server-only>
-S3_BUCKET=pansariwala-assets
+S3_BUCKET=jansho-assets
 AWS_REGION=ap-south-1
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
@@ -67,7 +67,7 @@ AUTH_DEV_MODE=false
 ```
 
 ```bash
-sudo systemctl start pansari-server
+sudo systemctl start jansho-server
 ```
 
 On start, the server creates/rotates the master admin from `ADMIN_*` and removes the legacy `admin` user.
@@ -75,18 +75,18 @@ On start, the server creates/rotates the master admin from `ADMIN_*` and removes
 ## Bootstrap web + nginx
 
 ```bash
-sudo bash scripts/bootstrap-ec2-web.sh jansho.com ec2-user /var/www/pansariwala
+sudo bash scripts/bootstrap-ec2-web.sh jansho.com ec2-user /var/www/jansho
 ```
 
-CI stages files in `/tmp` (the SSH user cannot write `/var/www`), then `sudo /usr/local/bin/pansari-publish-web` copies them into the nginx root.
+CI stages files in `/tmp` (the SSH user cannot write `/var/www`), then `sudo /usr/local/bin/jansho-publish-web` copies them into the nginx root.
 
 If nginx is already installed and you only need CI deploy permission:
 
 ```bash
-sudo install -m 0755 scripts/pansari-publish-web.sh /usr/local/bin/pansari-publish-web
-echo 'ec2-user ALL=(root) NOPASSWD: /usr/local/bin/pansari-publish-web' | sudo tee /etc/sudoers.d/pansari-web
-sudo chmod 440 /etc/sudoers.d/pansari-web
-sudo mkdir -p /var/www/pansariwala
+sudo install -m 0755 scripts/jansho-publish-web.sh /usr/local/bin/jansho-publish-web
+echo 'ec2-user ALL=(root) NOPASSWD: /usr/local/bin/jansho-publish-web' | sudo tee /etc/sudoers.d/jansho-web
+sudo chmod 440 /etc/sudoers.d/jansho-web
+sudo mkdir -p /var/www/jansho
 ```
 
 After DNS propagates:
@@ -95,7 +95,7 @@ After DNS propagates:
 sudo certbot --nginx -d jansho.com -d www.jansho.com -d api.jansho.com
 ```
 
-## S3 — `pansariwala-assets` (ap-south-1)
+## S3 — `jansho-assets` (ap-south-1)
 
 All uploads go to object storage; there is no local-disk fallback. The backend is chosen by `STORAGE_PROVIDER` (currently `s3`). Mongo stores **object keys** (`partners/user-image/<id>.jpg`), and the API turns them into public URLs in every response, so switching backend or adding a CDN only needs a config change plus copying objects.
 
@@ -104,30 +104,30 @@ All uploads go to object storage; there is no local-disk fallback. The backend i
 ```bash
 # From a machine with AWS CLI admin access:
 export AWS_REGION=ap-south-1
-export S3_BUCKET=pansariwala-assets
+export S3_BUCKET=jansho-assets
 bash scripts/setup-s3-bucket.sh
 ```
 
 Creates the bucket, public `GetObject` policy, and CORS.
 
-### API host env (`/opt/pansari/env`)
+### API host env (`/opt/jansho/env`)
 
 ```bash
 STORAGE_PROVIDER=s3
-S3_BUCKET=pansariwala-assets
+S3_BUCKET=jansho-assets
 AWS_REGION=ap-south-1
-# Credentials: prefer the EC2 instance role (pansariwala-s3-role). Static keys are optional:
+# Credentials: prefer the EC2 instance role (jansho-s3-role). Static keys are optional:
 # AWS_ACCESS_KEY_ID=AKIA...
 # AWS_SECRET_ACCESS_KEY=...
 # optional CDN in front of the bucket:
 # ASSET_PUBLIC_BASE_URL=https://cdn.jansho.com
 ```
 
-Then `sudo systemctl restart pansari-server`. Logs should show `Asset storage: s3 bucket=... auth=instance-role`.
+Then `sudo systemctl restart jansho-server`. Logs should show `Asset storage: s3 bucket=... auth=instance-role`.
 The server refuses to start if the backend cannot authenticate.
 
 Public URLs look like:
-`https://pansariwala-assets.s3.ap-south-1.amazonaws.com/partners/user-image/<id>.jpg`
+`https://jansho-assets.s3.ap-south-1.amazonaws.com/partners/user-image/<id>.jpg`
 
 On startup the server rewrites any stored asset URL from a known base (current bucket, CDN, or
 `LEGACY_ASSET_BASE_URLS`, default `https://api.jansho.com/uploads`) into a plain key. Inbound
@@ -168,7 +168,7 @@ Upload API:
 - Admin also has `POST /admin/uploads`
 - Accepts PNG / JPEG / WebP only; server recompresses to JPEG and returns `{ url, thumbnailUrl, key, thumbnailKey }`
 
-IAM (EC2 role `pansariwala-s3-role`): `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `pansariwala-assets/*`, `s3:ListBucket` on the bucket.  
+IAM (EC2 role `jansho-s3-role`): `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `jansho-assets/*`, `s3:ListBucket` on the bucket.  
 Public read is via **bucket policy** (not object ACLs).
 
 ## CI/CD
@@ -178,8 +178,8 @@ Public read is via **bucket policy** (not object ACLs).
 | `EC2_HOST` | `16.4.81.103` |
 | `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | PEM private key |
-| `EC2_DEPLOY_PATH` | `/opt/pansari` |
-| `EC2_WEB_ROOT` | `/var/www/pansariwala` |
+| `EC2_DEPLOY_PATH` | `/opt/jansho` |
+| `EC2_WEB_ROOT` | `/var/www/jansho` |
 | `API_BASE_URL` | `https://api.jansho.com` |
 
 Push to `main` deploys server JAR + web dist.
@@ -196,7 +196,7 @@ Push to `main` deploys server JAR + web dist.
 
 - Logo: `shared/.../drawable/jansho_logo.png`
 - Tagline: **Apka apna market**
-- Colors: existing `PansariTheme`
+- Colors: existing `JanshoTheme`
 - Store links: `AppConstants.PLAY_STORE_*` / `APP_STORE_*` (App Store IDs are placeholders until listing goes live)
 
 See also [CICD.md](./CICD.md).

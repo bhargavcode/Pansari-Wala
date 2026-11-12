@@ -25,7 +25,7 @@ kotlin {
     }
 
     android {
-        namespace = "org.bhargav.pansariwala.printer"
+        namespace = "org.bhargav.jansho.printer"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {

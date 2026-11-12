@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Upload pansari-server fat JAR to EC2 and restart the systemd service.
+# Upload jansho-server fat JAR to EC2 and restart the systemd service.
 # Required env: EC2_HOST, EC2_USER, EC2_SSH_KEY_PATH, EC2_DEPLOY_PATH
-# Optional: EC2_SERVICE_NAME (default: pansari-server), JAR_PATH
+# Optional: EC2_SERVICE_NAME (default: jansho-server), JAR_PATH
 set -euo pipefail
 
 : "${EC2_HOST:?EC2_HOST is required}"

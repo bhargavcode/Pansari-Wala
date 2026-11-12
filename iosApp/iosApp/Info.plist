@@ -4,7 +4,7 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<key>PansariProduct</key>
+	<key>JanshoProduct</key>
 	<string>USER</string>
 	<key>GMSApiKey</key>
 	<string>AIzaSyCd8M0FflE0xOkx_Yy3LwHAHR6CyY0JpRI</string>
@@ -38,18 +38,18 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app-1-1047763190940-ios-5985b87c9a266e2ea21959</string>
+				<string>app-1-272408187713-ios-fdeaa90a4ba3b91a79c7c0</string>
 			</array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>org.bhargav.pansariwala.payment</string>
+			<string>org.bhargav.jansho.payment</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>jansho</string>
-				<string>pansariwala</string>
+				<string>jansho</string>
 			</array>
 		</dict>
 	</array>

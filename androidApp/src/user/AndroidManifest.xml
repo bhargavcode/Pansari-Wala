@@ -5,7 +5,7 @@
     <application>
         <!-- singleTask: the Cashfree return page reopens the running app instead of stacking a copy on the browser. -->
         <activity
-            android:name="org.bhargav.pansariwala.MainActivity"
+            android:name="org.bhargav.jansho.MainActivity"
             android:launchMode="singleTask"
             tools:node="merge">
             <intent-filter>
@@ -13,7 +13,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="jansho" android:host="payment" />
-                <data android:scheme="pansariwala" android:host="payment" />
+                <data android:scheme="jansho" android:host="payment" />
             </intent-filter>
         </activity>
     </application>

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 DOMAIN="${1:-jansho.com}"
-CONF="/etc/nginx/conf.d/pansariwala.conf"
+CONF="/etc/nginx/conf.d/jansho.conf"
 
 if [[ ! -f "$CONF" ]]; then
   echo "Missing $CONF — install site config first."
@@ -15,13 +15,13 @@ sudo cp "$CONF" "${CONF}.bak.$(date +%s)"
 # Ensure api.DOMAIN server block answers OPTIONS with ACAO (idempotent-ish patch via rewrite of api server).
 # Safer path: re-apply from repo template if present next to this script after deploy.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TEMPLATE="$ROOT/scripts/nginx-pansariwala.conf"
+TEMPLATE="$ROOT/scripts/nginx-jansho.conf"
 if [[ -f "$TEMPLATE" ]]; then
   WEB_ROOT="${EC2_WEB_ROOT:-/var/www/pansariwala}"
   sudo sed -e "s/DOMAIN/${DOMAIN}/g" -e "s|WEB_ROOT|${WEB_ROOT}|g" "$TEMPLATE" | sudo tee "$CONF" >/dev/null
 else
   echo "Template $TEMPLATE not found on this host."
-  echo "Copy scripts/nginx-pansariwala.conf to the server, then re-run."
+  echo "Copy scripts/nginx-jansho.conf to the server, then re-run."
   exit 1
 fi
 
