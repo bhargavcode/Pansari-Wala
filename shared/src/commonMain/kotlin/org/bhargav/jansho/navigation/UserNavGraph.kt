@@ -309,6 +309,7 @@ fun UserNavGraph() {
                         ShopCatalogScreen(
                             shopId = route.shopId,
                             onOpenCart = { push(UserRoute.Cart(route.shopId)) },
+                            onSwitchShop = { push(UserRoute.ShopCatalog(it)) },
                             onOpenCategory = { category, query ->
                                 push(UserRoute.ShopCategory(route.shopId, category?.id, category?.name.orEmpty(), query))
                             },
@@ -326,6 +327,7 @@ fun UserNavGraph() {
                             onOpenProduct = { push(UserRoute.ShopProduct(route.shopId, it)) },
                             onOpenCart = { push(UserRoute.Cart(route.shopId)) },
                             onBack = { pop() },
+                            onSwitchShop = { push(UserRoute.ShopCatalog(it)) },
                         )
                     }
                     is UserRoute.ShopProduct -> NavEntry(route) {

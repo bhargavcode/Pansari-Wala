@@ -5,18 +5,20 @@ Production layout on a **single EC2** instance:
 | Host | Purpose |
 |---|---|
 | `https://jansho.com` | Marketing SPA + `/app` user web + `/master` admin |
-| `https://api.jansho.com` | Ktor API (port 8080) + WebSockets |
+| `https://api.jansho.com` | Prod API (port 8080) + WebSockets |
+| `https://dev.api.jansho.com` | Dev API (port 8081) + WebSockets |
 
 ```text
 Internet
    │
    ▼
-DNS (Hostinger parking NS) → A records → Elastic IP 16.4.81.103
+DNS (Hostinger parking NS) → A records → Elastic IP 13.205.224.12
    │
    ▼
 EC2 + nginx (443)
    ├── jansho.com     → /var/www/jansho (static JS SPA)
-   └── api.jansho.com → proxy → localhost:8080 (jansho-server)
+   ├── api.jansho.com → proxy → localhost:8080 (prod)
+   └── dev.api.jansho.com → proxy → localhost:8081 (dev)
 ```
 
 ## DNS (keep current nameservers)
@@ -30,11 +32,12 @@ In the Hostinger (or registrar) DNS panel, create:
 
 | Record | Type | Value |
 |---|---|---|
-| `@` / `jansho.com` | A | `16.4.81.103` |
-| `www` | A | `16.4.81.103` |
-| `api` | A | `16.4.81.103` |
+| `@` / `jansho.com` | A | `13.205.224.12` |
+| `www` | A | `13.205.224.12` |
+| `api` | A | `13.205.224.12` |
+| `dev.api` | A | `13.205.224.12` |
 
-Elastic IP **`16.4.81.103`** must stay attached to the EC2 instance.
+Elastic IP **`13.205.224.12`** stays attached to this instance. `pansariwala.shop` is no longer an API host.
 
 ## EC2 security group
 
@@ -92,7 +95,7 @@ sudo mkdir -p /var/www/jansho
 After DNS propagates:
 
 ```bash
-sudo certbot --nginx -d jansho.com -d www.jansho.com -d api.jansho.com
+sudo certbot --nginx -d jansho.com -d www.jansho.com -d api.jansho.com -d dev.api.jansho.com
 ```
 
 ## S3 — `jansho-assets` (ap-south-1)
@@ -175,7 +178,7 @@ Public read is via **bucket policy** (not object ACLs).
 
 | Secret | Example |
 |---|---|
-| `EC2_HOST` | `16.4.81.103` |
+| `EC2_HOST` | `13.205.224.12` |
 | `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | PEM private key |
 | `EC2_DEPLOY_PATH` | `/opt/jansho` |

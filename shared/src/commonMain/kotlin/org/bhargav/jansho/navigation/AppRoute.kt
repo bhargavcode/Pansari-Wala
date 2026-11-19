@@ -31,7 +31,7 @@ sealed interface AppRoute : NavKey {
     data class InventoryList(val lowStockOnly: Boolean = false) : AppRoute
 
     @Serializable
-    data class ProductDetail(val productId: String) : AppRoute
+    data class ProductDetail(val productId: String, val requestStock: Boolean = false) : AppRoute
 
     @Serializable
     data object MasterCatalog : AppRoute

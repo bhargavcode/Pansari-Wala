@@ -35,11 +35,12 @@ Release `lintVital` is skipped on CI (`CI` env var) to keep runs ≲5 min; run l
 
 | Setting | Value |
 |---|---|
-| EC2 host | `16.4.81.103` (Elastic IP) |
+| EC2 host | `13.205.224.12` (Elastic IP, dev and prod on this box) |
 | EC2 user | `ec2-user` |
-| Deploy path | `/opt/pansari` (live host; public URL is still `https://api.jansho.com`) |
-| Service | `pansari-server` |
-| API (release APKs) | `https://api.jansho.com` |
+| Deploy path | `/opt/pansari` (prod), `/opt/pansari-dev` (dev) |
+| Service | `pansari-server` on 8080, `jansho-dev-server` on 8081 |
+| API (dev) | `https://dev.api.jansho.com` → port 8081, existing Mongo, Firebase `jansho-dev` |
+| API (prod) | `https://api.jansho.com` → port 8080, user `janshomaster_db_user` on `jansho.ek6od3a`, Firebase `jansho` |
 | Web (marketing + admin) | `https://jansho.com` |
 
 Bootstrap on the instance (Amazon Linux):
@@ -59,7 +60,7 @@ Repo → **Settings → Secrets and variables → Actions**
 
 | Secret | Value |
 |---|---|
-| `API_BASE_URL` | `https://api.jansho.com` (debug + release; all platforms) |
+| `API_BASE_URL` | Unused. Dev and prod URLs are fixed in the Android `track` flavor. |
 | `ANDROID_KEYSTORE_BASE64` | `base64 -i your.keystore \| pbcopy` (macOS) |
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password |
 | `ANDROID_KEY_ALIAS` | key alias |
@@ -69,10 +70,10 @@ Without keystore secrets, **release** builds are unsigned locally; CI requires `
 
 ### Signing behavior
 
-| Build type | Keystore | API URL |
-|---|---|---|
-| **debug** | debug / Firebase-matching if jks present | `https://api.jansho.com` |
-| **release** | `jansho.jks` (production) | `https://api.jansho.com` (`API_BASE_URL` secret/env override) |
+| Track | Keystore | API | Firebase |
+|---|---|---|---|
+| **dev** (CI on every `main` push) | release keystore when present | `https://dev.api.jansho.com` | `androidApp/src/dev/google-services.json` (project `jansho-dev`) |
+| **prod** | same release keystore | `https://api.jansho.com` | `androidApp/src/prod/google-services.json` (project `jansho`) |
 
 CI keeps the **latest 5** artifact sets per type (`android-apks-*`, `web-js-dist-*`, `jansho-server-jar-*`); older runs are deleted automatically.
 
@@ -92,7 +93,7 @@ Direct path pattern: **Actions → CI/CD run → Artifacts → Download zip**
 
 | Secret | Value |
 |---|---|
-| `EC2_HOST` | `16.4.81.103` |
+| `EC2_HOST` | `13.205.224.12` |
 | `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | Full private key PEM contents |
 | `EC2_DEPLOY_PATH` | `/opt/pansari` |
@@ -118,9 +119,9 @@ This installs `scripts/jansho-server.service`, creates `/opt/jansho/env`, and al
 
 ```bash
 # Android
-./gradlew :androidApp:assemblePosDebug :androidApp:assemblePosRelease \
-  :androidApp:assembleUserDebug :androidApp:assembleUserRelease \
-  :androidApp:assembleDeliveryDebug :androidApp:assembleDeliveryRelease
+./gradlew :androidApp:assembleDevPosDebug :androidApp:assembleDevUserDebug :androidApp:assembleDevDeliveryDebug
+# Production APKs (needs androidApp/src/prod/google-services.json):
+./gradlew :androidApp:assembleProdUserRelease :androidApp:assembleProdPosRelease :androidApp:assembleProdDeliveryRelease
 
 # Web
 ./gradlew :webApp:jsBrowserDistribution
@@ -134,11 +135,7 @@ EC2_HOST=... EC2_USER=... EC2_SSH_KEY_PATH=~/.ssh/key.pem \
   EC2_DEPLOY_PATH=/opt/jansho ./scripts/deploy-server.sh
 ```
 
-Release API URL locally:
-
-```bash
-API_BASE_URL=https://api.example.com ./gradlew :androidApp:assembleUserRelease
-```
+Production server deploy is manual: Actions → CI/CD → Run workflow → check **deploy_prod**. That job reads only the `production` environment secrets `PROD_EC2_HOST`, `PROD_EC2_USER`, `PROD_EC2_SSH_KEY`, `PROD_EC2_DEPLOY_PATH`. A private `172.31.*` address is rejected. Payment keys for that box live in its `/opt/pansari/env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV`).
 
 ## iOS (later)
 

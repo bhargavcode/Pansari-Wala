@@ -8,6 +8,7 @@ import kotlinx.serialization.SerializationException
 import org.bhargav.jansho.i18n.UiText
 import org.bhargav.jansho.generated.resources.Res
 import org.bhargav.jansho.generated.resources.error_network
+import org.bhargav.jansho.generated.resources.error_no_internet
 import org.bhargav.jansho.generated.resources.error_request_timeout
 import org.bhargav.jansho.generated.resources.error_server
 import org.bhargav.jansho.generated.resources.error_server_unavailable
@@ -17,6 +18,9 @@ import org.bhargav.jansho.generated.resources.error_session_expired
  * Non-2xx API response. [serverMessage] is the server's `{"error": "..."}` text; the exception
  * message keeps `HTTP <status>` so existing status checks on `message` keep working.
  */
+/** Thrown before a request when the device has no usable network. */
+class NoInternetException : Exception("offline")
+
 class ApiException(
     val status: Int,
     val serverMessage: String,
@@ -40,6 +44,7 @@ fun Throwable.toApiUiText(): UiText {
     userFacingServerMessage()?.let { return UiText.Plain(it) }
     val status = (this as? ApiException)?.status
     return when {
+        this is NoInternetException -> UiText.res(Res.string.error_no_internet)
         this is HttpRequestTimeoutException ||
             message.contains("timeout", ignoreCase = true) ->
             UiText.res(Res.string.error_request_timeout)

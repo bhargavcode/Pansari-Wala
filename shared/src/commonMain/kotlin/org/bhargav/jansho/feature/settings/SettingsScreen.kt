@@ -27,6 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.bhargav.jansho.designsystem.JanshoScreen
 import org.bhargav.jansho.designsystem.SectionCard
 import org.bhargav.jansho.i18n.AppLanguage
+import org.bhargav.jansho.product.AppProduct
+import org.bhargav.jansho.product.currentAppProduct
 import org.bhargav.jansho.settings.CustomTheme
 import org.bhargav.jansho.settings.ThemeMode
 import org.jetbrains.compose.resources.stringResource
@@ -69,6 +71,9 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
         org.bhargav.jansho.engagement.GuideCatalogList("POS")
+        if (currentAppProduct() == AppProduct.POS) {
+            SponsorSettingsCard()
+        }
 
         SectionCard(title = stringResource(Res.string.settings_notifications)) {
             SettingsToggle(

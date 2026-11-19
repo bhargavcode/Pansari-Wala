@@ -576,6 +576,19 @@ class MasterApi(private val baseUrl: String = ApiRuntime.baseUrl) {
             parameter("days", days)
         }.body()
 
+    suspend fun engagementJourney(token: String, days: Int, shopId: String, pincode: String, page: Int): EngageJourneyDto =
+        client.get(url("/admin/engagement/journey")) {
+            bearer(token)
+            parameter("days", days)
+            parameter("shopId", shopId)
+            parameter("pincode", pincode)
+            parameter("page", page)
+            parameter("size", 8)
+        }.body()
+
+    suspend fun sponsorSlots(token: String): List<SponsorSlotDto> =
+        client.get(url("/admin/sponsors")) { bearer(token) }.body()
+
     suspend fun saveEngagementSettings(token: String, body: EngageSettingsDto) {
         client.post(url("/admin/engagement/settings")) {
             bearer(token)
@@ -908,6 +921,10 @@ data class PlatformSettingsDto(
     /** DIRECT_UPI, CASHFREE or RAZORPAY. */
     val paymentMode: String = "DIRECT_UPI",
     val paymentWindowMinutes: Int = 5,
+    val sponsorMaxChargeInr: Double = 2500.0,
+    val sponsorStepDownInr: Double = 50.0,
+    val sponsorMinDays: Int = 1,
+    val sponsorMaxDays: Int = 30,
     val cashfreeConfigured: Boolean = false,
     val razorpayConfigured: Boolean = false,
     val updatedAt: Long = 0L,
@@ -1230,6 +1247,41 @@ data class EngageAdminDto(
     val analytics: EngageAnalyticsDto = EngageAnalyticsDto(),
     val campaigns: List<CampaignDto> = emptyList(),
     val flashes: List<FlashAdminDto> = emptyList(),
+)
+
+@Serializable
+data class JourneyPointDto(val day: String = "", val views: Int = 0, val exits: Int = 0)
+
+@Serializable
+data class JourneyRowDto(
+    val at: Long = 0,
+    val app: String = "",
+    val screen: String = "",
+    val userId: String = "",
+    val shopId: String = "",
+    val pincode: String = "",
+    val exited: Boolean = false,
+)
+
+@Serializable
+data class EngageJourneyDto(
+    val points: List<JourneyPointDto> = emptyList(),
+    val screens: List<ScreenStatDto> = emptyList(),
+    val rows: List<JourneyRowDto> = emptyList(),
+    val page: Int = 0,
+    val total: Int = 0,
+)
+
+@Serializable
+data class SponsorSlotDto(
+    val active: Boolean = false,
+    val shopId: String = "",
+    val shopName: String = "",
+    val category: String = "",
+    val position: Int = 0,
+    val radiusKm: Double = 0.0,
+    val chargeInr: Int = 0,
+    val expiresAt: Long = 0,
 )
 
 @Serializable

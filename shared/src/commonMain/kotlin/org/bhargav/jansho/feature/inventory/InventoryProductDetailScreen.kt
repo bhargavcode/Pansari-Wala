@@ -103,6 +103,7 @@ private val DETAIL_MAX_WIDTH = 720.dp
 @Composable
 fun InventoryProductDetailScreen(
     productId: String,
+    openStockRequest: Boolean = false,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     viewModel: InventoryProductDetailViewModel = koinViewModel(),
@@ -110,7 +111,7 @@ fun InventoryProductDetailScreen(
     LaunchedEffect(productId) { viewModel.load(productId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var showStockRequest by rememberSaveable { mutableStateOf(false) }
+    var showStockRequest by rememberSaveable { mutableStateOf(openStockRequest) }
     var showBarcodeLabel by rememberSaveable { mutableStateOf(false) }
     state.product?.takeIf { showBarcodeLabel }?.let { BarcodeLabelSheet(product = it, onDismiss = { showBarcodeLabel = false }) }
     val message = state.message?.asString()

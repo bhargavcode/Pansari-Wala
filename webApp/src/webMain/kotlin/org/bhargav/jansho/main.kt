@@ -16,7 +16,7 @@ private var koinStarted = false
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     if (!koinStarted) {
-        ApiRuntime.baseUrl = AppConstants.API_BASE_URL
+        ApiRuntime.baseUrl = AppConstants.PROD_API_BASE_URL
         // Body logging of large admin payloads stalls the browser; only trace on localhost.
         ApiRuntime.isDebugBuild = isLocalWebHost()
         initKoin()

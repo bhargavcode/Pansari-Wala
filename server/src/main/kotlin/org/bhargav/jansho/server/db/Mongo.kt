@@ -697,6 +697,12 @@ data class PlatformSettingsDoc(
     val paymentMode: String = "DIRECT_UPI",
     /** How long the server waits for a DIRECT_UPI / CASHFREE payment before failing the transaction. */
     val paymentWindowMinutes: Int = 5,
+    /** Charge for sponsored list place 1. Each later place costs [sponsorStepDownInr] less. */
+    val sponsorMaxChargeInr: Double = 2500.0,
+    val sponsorStepDownInr: Double = 50.0,
+    /** Shops pick a booking length inside this range. The place frees when it ends. */
+    val sponsorMinDays: Int = 1,
+    val sponsorMaxDays: Int = 30,
     val updatedAt: Long = 0L,
 )
 

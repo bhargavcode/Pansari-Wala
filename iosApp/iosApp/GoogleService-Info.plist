@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyAgFJAtae3FFSKBFgb3ueXtTkqmVAwyDag</string>
+	<string>AIzaSyCRpHgvtRJm1qpHJb31QWyseMPEwFU6YXw</string>
 	<key>GCM_SENDER_ID</key>
-	<string>272408187713</string>
+	<string>562526054499</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>org.bhargav.jansho</string>
 	<key>PROJECT_ID</key>
-	<string>jansho</string>
+	<string>jansho-dev</string>
 	<key>STORAGE_BUCKET</key>
-	<string>jansho.firebasestorage.app</string>
+	<string>jansho-dev.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:272408187713:ios:fdeaa90a4ba3b91a79c7c0</string>
+	<string>1:562526054499:ios:cc73392ffd65a651c8f056</string>
 </dict>
 </plist>

@@ -47,6 +47,12 @@ import org.bhargav.jansho.generated.resources.master_max_delivery_charge
 import org.bhargav.jansho.generated.resources.master_min_delivery_charge
 import org.bhargav.jansho.generated.resources.master_min_order_value
 import org.bhargav.jansho.generated.resources.master_min_user_search_radius
+import org.bhargav.jansho.generated.resources.master_sponsor_hint
+import org.bhargav.jansho.generated.resources.master_sponsor_max
+import org.bhargav.jansho.generated.resources.master_sponsor_max_days
+import org.bhargav.jansho.generated.resources.master_sponsor_min_days
+import org.bhargav.jansho.generated.resources.master_sponsor_step
+import org.bhargav.jansho.generated.resources.master_sponsor_title
 import org.bhargav.jansho.generated.resources.master_new_password
 import org.bhargav.jansho.generated.resources.master_offer_ttl_min
 import org.bhargav.jansho.generated.resources.master_online_ordering
@@ -109,6 +115,10 @@ private class PlatformForm(s: PlatformSettingsDto) {
     var offerTtl by mutableStateOf(s.offerTtlMinutes.toString())
     var defaultRadius by mutableStateOf(s.defaultShopDeliveryRadiusKm.plain())
     var minSearchRadius by mutableStateOf(s.minUserSearchRadiusKm.plain())
+    var sponsorMax by mutableStateOf(s.sponsorMaxChargeInr.plain())
+    var sponsorStep by mutableStateOf(s.sponsorStepDownInr.plain())
+    var sponsorMinDays by mutableStateOf(s.sponsorMinDays.toString())
+    var sponsorMaxDays by mutableStateOf(s.sponsorMaxDays.toString())
 }
 
 /** Mirrors the server's delivery-charge rule so admins see the effect before saving. */
@@ -153,6 +163,10 @@ internal fun PlatformConfigSections(token: String, onStatus: (String) -> Unit) {
             offerTtlMinutes = f.offerTtl.trim().toIntOrNull() ?: throw IllegalArgumentException(labels.offerTtl),
             defaultShopDeliveryRadiusKm = num(f.defaultRadius, labels.defaultRadius),
             minUserSearchRadiusKm = num(f.minSearchRadius, labels.minSearchRadius),
+            sponsorMaxChargeInr = num(f.sponsorMax, labels.sponsorMax),
+            sponsorStepDownInr = num(f.sponsorStep, labels.sponsorStep),
+            sponsorMinDays = f.sponsorMinDays.trim().toIntOrNull() ?: throw IllegalArgumentException(labels.sponsorMinDays),
+            sponsorMaxDays = f.sponsorMaxDays.trim().toIntOrNull() ?: throw IllegalArgumentException(labels.sponsorMaxDays),
         )
     }
     val preview = parsed().getOrNull() ?: base
@@ -188,6 +202,17 @@ internal fun PlatformConfigSections(token: String, onStatus: (String) -> Unit) {
             MasterSectionCard(title = stringResource(Res.string.master_shop_defaults)) {
                 NumberField(f.defaultRadius, labels.defaultRadius) { f.defaultRadius = it }
                 NumberField(f.minSearchRadius, labels.minSearchRadius) { f.minSearchRadius = it }
+            }
+            MasterSectionCard(title = stringResource(Res.string.master_sponsor_title)) {
+                Text(
+                    stringResource(Res.string.master_sponsor_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NumberField(f.sponsorMax, labels.sponsorMax) { f.sponsorMax = it }
+                NumberField(f.sponsorStep, labels.sponsorStep) { f.sponsorStep = it }
+                NumberField(f.sponsorMinDays, labels.sponsorMinDays) { f.sponsorMinDays = it }
+                NumberField(f.sponsorMaxDays, labels.sponsorMaxDays) { f.sponsorMaxDays = it }
             }
             QuotePreviewCard(preview)
         },
@@ -235,6 +260,10 @@ private class PlatformLabels(
     val offerTtl: String,
     val defaultRadius: String,
     val minSearchRadius: String,
+    val sponsorMax: String,
+    val sponsorStep: String,
+    val sponsorMinDays: String,
+    val sponsorMaxDays: String,
 ) {
     companion object {
         @Composable
@@ -254,6 +283,10 @@ private class PlatformLabels(
             offerTtl = stringResource(Res.string.master_offer_ttl_min),
             defaultRadius = stringResource(Res.string.master_default_delivery_radius),
             minSearchRadius = stringResource(Res.string.master_min_user_search_radius),
+            sponsorMax = stringResource(Res.string.master_sponsor_max),
+            sponsorStep = stringResource(Res.string.master_sponsor_step),
+            sponsorMinDays = stringResource(Res.string.master_sponsor_min_days),
+            sponsorMaxDays = stringResource(Res.string.master_sponsor_max_days),
         )
     }
 }

@@ -53,7 +53,13 @@ import org.bhargav.jansho.generated.resources.action_use_current_location
 import org.bhargav.jansho.generated.resources.action_verify_otp
 import org.bhargav.jansho.generated.resources.field_address
 import org.bhargav.jansho.generated.resources.field_email
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import org.bhargav.jansho.generated.resources.field_locality
+import org.bhargav.jansho.generated.resources.reg_country
+import org.bhargav.jansho.generated.resources.reg_state
+import org.bhargav.jansho.generated.resources.reg_zip
 import org.bhargav.jansho.generated.resources.field_name
 import org.bhargav.jansho.generated.resources.field_phone
 import org.bhargav.jansho.generated.resources.field_place_search
@@ -277,6 +283,30 @@ fun PartnerRegisterAddressScreen(
             value = state.locality,
             onValueChange = viewModel::setLocality,
             label = { Text(stringResource(Res.string.field_locality)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.stateName,
+                onValueChange = viewModel::setStateName,
+                label = { Text(stringResource(Res.string.reg_state)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = state.pin,
+                onValueChange = viewModel::setPin,
+                label = { Text(stringResource(Res.string.reg_zip)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
+        OutlinedTextField(
+            value = state.country,
+            onValueChange = viewModel::setCountry,
+            label = { Text(stringResource(Res.string.reg_country)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )

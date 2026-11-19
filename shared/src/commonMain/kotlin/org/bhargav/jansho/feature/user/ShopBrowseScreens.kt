@@ -288,6 +288,7 @@ fun ShopCategoryScreen(
     onOpenProduct: (String) -> Unit,
     onOpenCart: () -> Unit,
     onBack: () -> Unit,
+    onSwitchShop: (String) -> Unit = {},
     viewModel: CategoryProductsViewModel = koinViewModel(),
     cart: CartStore = koinInject(),
 ) {
@@ -382,11 +383,19 @@ fun ShopCategoryScreen(
                     }
                     state.items.isEmpty() && !state.loadingInitial && state.error == null ->
                         item(key = "empty", contentType = "footer") {
-                            Text(
-                                stringResource(Res.string.catalog_no_products),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
-                            )
+                            Column {
+                                Text(
+                                    stringResource(Res.string.catalog_no_products),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                                ProductElsewhereRail(
+                                    shopId = shopId,
+                                    query = state.query,
+                                    cart = cart,
+                                    onSwitched = onSwitchShop,
+                                )
+                            }
                         }
                     !state.hasMore && state.items.isNotEmpty() -> item(key = "end", contentType = "footer") {
                         Text(

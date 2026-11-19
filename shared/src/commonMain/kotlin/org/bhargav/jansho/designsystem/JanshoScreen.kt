@@ -18,11 +18,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.bhargav.jansho.i18n.asString
+import org.bhargav.jansho.net.ConnectionSignals
 import org.bhargav.jansho.ui.ErrorBannerAction
 import org.bhargav.jansho.ui.ErrorBannerState
 import org.jetbrains.compose.resources.stringResource
@@ -99,6 +101,17 @@ fun JanshoScreen(
     isRefreshing: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    DisposableEffect(error) {
+        val retry = if (error?.actions?.contains(ErrorBannerAction.Retry) == true) {
+            { onErrorAction(ErrorBannerAction.Retry) }
+        } else {
+            null
+        }
+        if (retry != null) ConnectionSignals.bindRetry(retry)
+        onDispose {
+            if (retry != null) ConnectionSignals.bindRetry(null)
+        }
+    }
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,

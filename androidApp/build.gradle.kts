@@ -45,8 +45,33 @@ android {
         buildConfig = true
         resValues = true
     }
+    flavorDimensions += "track"
     flavorDimensions += "product"
     productFlavors {
+        create("dev") {
+            dimension = "track"
+            isDefault = true
+            versionNameSuffix = "-dev"
+            buildConfigField("String", "API_BASE_URL", "\"https://dev.api.jansho.com\"")
+            buildConfigField("String", "APP_TRACK", "\"dev\"")
+            buildConfigField("long", "FIREBASE_PROJECT_NUMBER", "562526054499L")
+        }
+        create("prod") {
+            dimension = "track"
+            buildConfigField("String", "API_BASE_URL", "\"https://api.jansho.com\"")
+            buildConfigField("String", "APP_TRACK", "\"prod\"")
+            val prodServices = file("src/prod/google-services.json")
+            val prodProjectNumber = if (prodServices.isFile) {
+                Regex("\"project_number\"\\s*:\\s*\"(\\d+)\"")
+                    .find(prodServices.readText())
+                    ?.groupValues
+                    ?.get(1)
+                    ?: "0"
+            } else {
+                "0"
+            }
+            buildConfigField("long", "FIREBASE_PROJECT_NUMBER", "${prodProjectNumber}L")
+        }
         create("pos") {
             dimension = "product"
             applicationId = "org.bhargav.jansho"
@@ -66,23 +91,6 @@ android {
             buildConfigField("String", "APP_PRODUCT", "\"DELIVERY\"")
         }
     }
-    val defaultApiBaseUrl = "https://api.jansho.com"
-    // Retired EC2 IPs: a stale CI secret / IDE env must never ship (connect timeouts on every flavor).
-    val legacyApiHosts = listOf("35.172.232.196", "52.1.25.27")
-    val apiBaseUrl = listOf(
-        System.getenv("API_BASE_URL"),
-        project.findProperty("API_BASE_URL") as String?,
-    ).map { it?.trim().orEmpty() }
-        .firstOrNull { it.isNotEmpty() }
-        ?.let { candidate ->
-            if (legacyApiHosts.any { candidate.contains(it) }) {
-                logger.warn("API_BASE_URL=$candidate is a retired host; using $defaultApiBaseUrl")
-                defaultApiBaseUrl
-            } else {
-                candidate
-            }
-        }
-        ?: defaultApiBaseUrl
     val signingProps = Properties().apply {
         listOf(
             rootProject.file("local.properties"),
@@ -137,7 +145,6 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         }
         release {
             isMinifyEnabled = true
@@ -146,7 +153,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -163,3 +169,15 @@ android {
         checkReleaseBuilds = !providers.environmentVariable("CI").isPresent
     }
 }
+
+// Dev is the default track. These names build that track so assembleUserRelease
+// is not split between assembleDevUserRelease and assembleProdUserRelease.
+listOf("Pos", "User", "Delivery").forEach { product ->
+    listOf("Debug", "Release").forEach { buildType ->
+        tasks.register("assemble$product$buildType") {
+            group = "build"
+            dependsOn("assembleDev$product$buildType")
+        }
+    }
+}
+

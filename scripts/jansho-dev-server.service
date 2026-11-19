@@ -1,0 +1,15 @@
+[Unit]
+Description=Jansho Dev API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pansari-dev
+EnvironmentFile=/opt/pansari-dev/env
+ExecStart=/usr/bin/java -jar /opt/pansari-dev/pansari-server-all.jar
+Restart=on-failure
+RestartSec=5
+User=ubuntu
+
+[Install]
+WantedBy=multi-user.target

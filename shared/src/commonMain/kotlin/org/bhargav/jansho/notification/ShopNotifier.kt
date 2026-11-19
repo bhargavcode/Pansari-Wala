@@ -42,6 +42,8 @@ class ShopNotifier(
                     id = generateId("notif"),
                     title = getString(Res.string.notif_low_stock_title),
                     body = getString(Res.string.notif_low_stock_body, low.joinToString { it.name }),
+                    type = AppConstants.Notification.TYPE_LOW_STOCK,
+                    orderId = low.singleOrNull()?.id,
                 ),
             )
         }

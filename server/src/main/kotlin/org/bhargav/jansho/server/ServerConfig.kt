@@ -46,31 +46,41 @@ data class ServerConfig(
     val cashfreeEnv: String = "sandbox",
     /** Public API origin (no trailing slash) Cashfree calls for webhooks / return page. */
     val publicApiBaseUrl: String = "",
+    /** `dev` (current account) or `prod` (new account). Secrets stay in the environment. */
+    val track: String = "dev",
+    /** Atlas host only. Never the username or password. */
+    val mongoHost: String = "",
 ) {
     val paymentsEnabled: Boolean get() = razorpayKeyId.isNotBlank() && razorpayKeySecret.isNotBlank()
     val cashfreeEnabled: Boolean get() = cashfreeAppId.isNotBlank() && cashfreeSecretKey.isNotBlank()
 
     companion object {
         const val DEFAULT_PASSWORD_SALT = "jansho-local-salt"
-        /** Same public key as `google-services.json`; Firebase API keys identify the project, they are not secrets. */
-        private const val DEFAULT_FIREBASE_API_KEY = "AIzaSyBQMaUWU7eRxtbYx9kippT7_DVPq3clIVQ"
-        private const val ATLAS_USER = "pansariwala"
-        private const val ATLAS_HOST = "pansariwala.nl9gm4j.mongodb.net"
-        private const val ATLAS_APP = "pansariwala"
+        /** Public client key from the dev project's google-services.json. Not a server secret. */
+        private const val DEFAULT_FIREBASE_API_KEY = "AIzaSyAl57ptCoK3uqJd-mPfulwdoa_cHQIo0ZE"
+        private const val DEV_ATLAS_USER = "pansariwala"
+        private const val DEV_ATLAS_HOST = "pansariwala.nl9gm4j.mongodb.net"
+        private const val DEV_ATLAS_APP = "pansariwala"
+        private const val PROD_ATLAS_HOST = "jansho.ek6od3a.mongodb.net"
+        private const val PROD_ATLAS_USER = "janshomaster_db_user"
+        private const val DEV_JWT_PLACEHOLDER = "dev-only-change-me-use-64-random-bytes"
 
-        fun fromEnv(): ServerConfig = ServerConfig(
+        fun fromEnv(): ServerConfig {
+            val prod = env("APP_ENV", "dev").equals("prod", ignoreCase = true)
+            val mongo = mongoFromEnv(prod)
+            return ServerConfig(
             port = env("PORT", "8080").toInt(),
-            jwtSecret = env("JWT_SECRET", "dev-only-change-me-use-64-random-bytes"),
+            jwtSecret = jwtSecret(prod),
             jwtIssuer = env("JWT_ISSUER", "jansho"),
-            mongoUri = mongoUriFromEnv(),
+            mongoUri = mongo.uri,
             mongoDbName = env("MONGODB_DB", "jansho"),
             razorpayKeyId = env("RAZORPAY_KEY_ID", "rzp_test_TQsK8KEvuiZ9hC"),
             razorpayKeySecret = env("RAZORPAY_KEY_SECRET", "qyraiNcwk1EAI3NCpwpZasY5"),
             razorpayXAccountNumber = env("RAZORPAYX_ACCOUNT_NUMBER", ""),
             defaultShopUpi = env("RAZORPAY_TEST_UPI", "success@razorpay"),
-            firebaseProjectId = env("FIREBASE_PROJECT_ID", "jansho"),
+            firebaseProjectId = firebaseProjectId(prod),
             fcmServiceAccountJson = fcmServiceAccountFromEnv(),
-            devAuth = env("AUTH_DEV_MODE", "true").toBooleanStrict(),
+            devAuth = env("AUTH_DEV_MODE", if (prod) "false" else "true").toBooleanStrict(),
             smsApiUrl = env("SMS_API_URL", ""),
             smsApiToken = env("SMS_API_TOKEN", ""),
             passwordSalt = env("PASSWORD_SALT", DEFAULT_PASSWORD_SALT),
@@ -86,7 +96,7 @@ data class ServerConfig(
             s3Region = env("AWS_REGION", "ap-south-1"),
             awsAccessKeyId = env("AWS_ACCESS_KEY_ID", ""),
             awsSecretAccessKey = env("AWS_SECRET_ACCESS_KEY", ""),
-            firebaseApiKey = env("FIREBASE_API_KEY", DEFAULT_FIREBASE_API_KEY),
+            firebaseApiKey = firebaseApiKey(prod),
             otpTtlSeconds = env("OTP_TTL_SECONDS", "300").toInt(),
             otpResendCooldownSeconds = env("OTP_RESEND_COOLDOWN_SECONDS", "30").toInt(),
             otpMaxSendsPerHour = env("OTP_MAX_SENDS_PER_HOUR", "5").toInt(),
@@ -95,16 +105,74 @@ data class ServerConfig(
             cashfreeAppId = env("CASHFREE_APP_ID", ""),
             cashfreeSecretKey = env("CASHFREE_SECRET_KEY", ""),
             cashfreeEnv = env("CASHFREE_ENV", "sandbox"),
-            publicApiBaseUrl = env("PUBLIC_API_BASE_URL", "").trimEnd('/'),
+            publicApiBaseUrl = env(
+                "PUBLIC_API_BASE_URL",
+                if (prod) "https://api.jansho.com" else "https://dev.api.jansho.com",
+            ).trimEnd('/'),
+            track = if (prod) "prod" else "dev",
+            mongoHost = mongo.host,
         )
+        }
 
-        private fun mongoUriFromEnv(): String {
-            System.getenv("MONGODB_URI")?.takeIf { it.isNotBlank() }?.let { return it }
+        private data class MongoTarget(val uri: String, val host: String)
+
+        private fun mongoFromEnv(prod: Boolean): MongoTarget {
+            System.getenv("MONGODB_URI")?.takeIf { it.isNotBlank() }?.let { uri ->
+                val host = hostOf(uri)
+                if (prod && host.contains(DEV_ATLAS_HOST)) {
+                    error("APP_ENV=prod cannot use the dev Atlas host $DEV_ATLAS_HOST")
+                }
+                if (!prod && host.contains(PROD_ATLAS_HOST)) {
+                    error("The dev server cannot use the production Atlas host $PROD_ATLAS_HOST")
+                }
+                return MongoTarget(uri, host)
+            }
+            if (prod) {
+                val user = env("MONGODB_USER", PROD_ATLAS_USER)
+                val password = env("MONGODB_PASSWORD", "")
+                if (password.isBlank()) {
+                    error(
+                        "Production requires MONGODB_URI or MONGODB_PASSWORD for $user@$PROD_ATLAS_HOST. " +
+                            "Do not reuse the dev database.",
+                    )
+                }
+                val encoded = URLEncoder.encode(password, StandardCharsets.UTF_8).replace("+", "%20")
+                val uri = "mongodb+srv://$user:$encoded@$PROD_ATLAS_HOST/?appName=jansho"
+                return MongoTarget(uri, PROD_ATLAS_HOST)
+            }
             val password = System.getenv("MONGODB_PASSWORD")?.takeIf { it.isNotBlank() }
                 ?: error("Set MONGODB_URI or MONGODB_PASSWORD for Atlas cluster pansariwala")
             val encoded = URLEncoder.encode(password, StandardCharsets.UTF_8).replace("+", "%20")
-            return "mongodb+srv://$ATLAS_USER:$encoded@$ATLAS_HOST/?appName=$ATLAS_APP"
+            val uri = "mongodb+srv://$DEV_ATLAS_USER:$encoded@$DEV_ATLAS_HOST/?appName=$DEV_ATLAS_APP"
+            return MongoTarget(uri, DEV_ATLAS_HOST)
         }
+
+        private fun jwtSecret(prod: Boolean): String {
+            val secret = env("JWT_SECRET", if (prod) "" else DEV_JWT_PLACEHOLDER)
+            if (prod && (secret.length < 32 || secret == DEV_JWT_PLACEHOLDER)) {
+                error("Set a unique JWT_SECRET of at least 32 characters on the production server.")
+            }
+            return secret
+        }
+
+        private fun firebaseProjectId(prod: Boolean): String {
+            val id = env("FIREBASE_PROJECT_ID", if (prod) "" else "jansho-dev")
+            if (prod && id.isBlank()) {
+                error("Set FIREBASE_PROJECT_ID to the ProdApps Firebase project. Dev stays on project jansho-dev.")
+            }
+            return id
+        }
+
+        private fun firebaseApiKey(prod: Boolean): String {
+            val key = env("FIREBASE_API_KEY", if (prod) "" else DEFAULT_FIREBASE_API_KEY)
+            if (prod && key.isBlank()) {
+                error("Set FIREBASE_API_KEY from the ProdApps google-services.json on the production server only.")
+            }
+            return key
+        }
+
+        private fun hostOf(uri: String): String =
+            uri.substringAfter("://").substringAfter("@").substringBefore("/").substringBefore("?")
 
         private fun fcmServiceAccountFromEnv(): String {
             env("FCM_SERVICE_ACCOUNT_JSON", "").takeIf { it.isNotBlank() }?.let { return it }

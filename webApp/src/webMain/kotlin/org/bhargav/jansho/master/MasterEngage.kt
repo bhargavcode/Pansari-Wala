@@ -1,10 +1,12 @@
 package org.bhargav.jansho.master
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,11 +27,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.bhargav.jansho.generated.resources.Res
 import org.bhargav.jansho.generated.resources.engage_actions
+import org.bhargav.jansho.generated.resources.engage_chart_bar
+import org.bhargav.jansho.generated.resources.engage_chart_line
+import org.bhargav.jansho.generated.resources.engage_chart_pie
+import org.bhargav.jansho.generated.resources.engage_filter_pin
+import org.bhargav.jansho.generated.resources.engage_filter_shop
+import org.bhargav.jansho.generated.resources.engage_journey
+import org.bhargav.jansho.generated.resources.engage_journey_row
+import org.bhargav.jansho.generated.resources.engage_next
+import org.bhargav.jansho.generated.resources.engage_none
+import org.bhargav.jansho.generated.resources.engage_page
+import org.bhargav.jansho.generated.resources.engage_prev
+import org.bhargav.jansho.generated.resources.engage_slot_line
+import org.bhargav.jansho.generated.resources.engage_slots
+import org.bhargav.jansho.generated.resources.sponsor_price
+import org.bhargav.jansho.generated.resources.engage_apply
 import org.bhargav.jansho.generated.resources.engage_analytics
 import org.bhargav.jansho.generated.resources.engage_audience_all
 import org.bhargav.jansho.generated.resources.engage_audience_product
@@ -160,6 +181,7 @@ internal fun EngageScreen(token: String, onStatus: (String) -> Unit) {
                 }
             }
 
+            JourneyPanel(token, days)
             CampaignCard(token, bundle.campaigns, onStatus) { scope.launch { runCatching { reload() } } }
             FlashCard(token, bundle.flashes, onStatus) { scope.launch { runCatching { reload() } } }
         }
@@ -308,6 +330,136 @@ private fun FlashCard(token: String, existing: List<FlashAdminDto>, onStatus: (S
             }
         }
     }
+}
+
+@Composable
+private fun JourneyPanel(token: String, days: Int) {
+    val api = remember { MasterApi() }
+    var shop by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var appliedShop by remember { mutableStateOf("") }
+    var appliedPin by remember { mutableStateOf("") }
+    var page by remember { mutableIntStateOf(0) }
+    var chart by remember { mutableStateOf("line") }
+    var journey by remember { mutableStateOf(EngageJourneyDto()) }
+    var slots by remember { mutableStateOf(emptyList<SponsorSlotDto>()) }
+    LaunchedEffect(token) {
+        slots = runCatching { api.sponsorSlots(token) }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(token, days, appliedShop, appliedPin, page) {
+        journey = runCatching { api.engagementJourney(token, days, appliedShop, appliedPin, page) }.getOrDefault(EngageJourneyDto())
+    }
+    MasterSectionCard(title = stringResource(Res.string.engage_journey)) {
+        OutlinedTextField(shop, { shop = it.take(64) }, label = { Text(stringResource(Res.string.engage_filter_shop)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(pin, { pin = it.filter { ch -> ch.isDigit() }.take(6) }, label = { Text(stringResource(Res.string.engage_filter_pin)) }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            appliedShop = shop.trim()
+            appliedPin = pin.trim()
+            page = 0
+        }) { Text(stringResource(Res.string.engage_apply)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = chart == "pie", onClick = { chart = "pie" }, label = { Text(stringResource(Res.string.engage_chart_pie)) })
+            FilterChip(selected = chart == "line", onClick = { chart = "line" }, label = { Text(stringResource(Res.string.engage_chart_line)) })
+            FilterChip(selected = chart == "bar", onClick = { chart = "bar" }, label = { Text(stringResource(Res.string.engage_chart_bar)) })
+        }
+        val color = MaterialTheme.colorScheme.primary
+        when (chart) {
+            "pie" -> PieChart(journey.screens.map { it.screen to it.views.toFloat() }, color)
+            "bar" -> BarChart(journey.screens.map { it.views.toFloat() }, color)
+            else -> LineChart(journey.points.map { it.views.toFloat() }, color)
+        }
+        Text(stringResource(Res.string.engage_page, page + 1, journey.total))
+        journey.rows.forEach { row ->
+            Text(
+                stringResource(
+                    Res.string.engage_journey_row,
+                    formatEpochDate(row.at),
+                    row.app,
+                    row.screen,
+                    row.shopId.ifBlank { stringResource(Res.string.engage_none) },
+                    row.pincode.ifBlank { stringResource(Res.string.engage_none) },
+                ),
+            )
+        }
+        if (journey.rows.isEmpty()) Text(stringResource(Res.string.engage_no_data))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { if (page > 0) page -= 1 }, enabled = page > 0) { Text(stringResource(Res.string.engage_prev)) }
+            TextButton(onClick = { if ((page + 1) * 8 < journey.total) page += 1 }, enabled = (page + 1) * 8 < journey.total) {
+                Text(stringResource(Res.string.engage_next))
+            }
+        }
+        Text(stringResource(Res.string.engage_slots), style = MaterialTheme.typography.titleSmall)
+        if (slots.isEmpty()) Text(stringResource(Res.string.engage_no_data))
+        slots.forEach { slot ->
+            Text(
+                stringResource(
+                    Res.string.engage_slot_line,
+                    slot.position,
+                    slot.shopName,
+                    slot.category,
+                    slot.radiusKm.toInt(),
+                    stringResource(Res.string.sponsor_price, slot.chargeInr.toString()),
+                    formatEpochDate(slot.expiresAt),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LineChart(values: List<Float>, color: Color) {
+    if (values.isEmpty()) return
+    val max = values.max().coerceAtLeast(1f)
+    Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        val step = if (values.size <= 1) size.width else size.width / (values.size - 1)
+        values.forEachIndexed { index, value ->
+            if (index == 0) return@forEachIndexed
+            val y1 = size.height - (values[index - 1] / max) * size.height
+            val y2 = size.height - (value / max) * size.height
+            drawLine(color, Offset(step * (index - 1), y1), Offset(step * index, y2), strokeWidth = 4f)
+        }
+    }
+}
+
+@Composable
+private fun BarChart(values: List<Float>, color: Color) {
+    if (values.isEmpty()) return
+    val max = values.max().coerceAtLeast(1f)
+    Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        val gap = 8f
+        val bar = (size.width - gap * values.size) / values.size
+        values.forEachIndexed { index, value ->
+            val h = (value / max) * size.height
+            drawRoundRect(
+                color,
+                topLeft = Offset(index * (bar + gap), size.height - h),
+                size = Size(bar, h),
+                cornerRadius = CornerRadius(8f, 8f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PieChart(slices: List<Pair<String, Float>>, color: Color) {
+    val total = slices.sumOf { it.second.toDouble() }.toFloat()
+    if (total <= 0f) return
+    Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        val diameter = size.height
+        var start = -90f
+        slices.forEachIndexed { index, slice ->
+            val sweep = 360f * (slice.second / total)
+            drawArc(
+                color = color.copy(alpha = (1f - index * 0.1f).coerceIn(0.35f, 1f)),
+                startAngle = start,
+                sweepAngle = sweep,
+                useCenter = true,
+                size = Size(diameter, diameter),
+            )
+            start += sweep
+        }
+    }
+    slices.take(6).forEach { (name, value) -> Text("$name · ${value.toInt()}") }
 }
 
 @Composable

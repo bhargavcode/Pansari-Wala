@@ -23,6 +23,9 @@ import org.bhargav.jansho.server.dto.CampaignWriteDto
 import org.bhargav.jansho.server.dto.DropoffDto
 import org.bhargav.jansho.server.dto.EngageAdminDto
 import org.bhargav.jansho.server.dto.EngageAnalyticsDto
+import org.bhargav.jansho.server.dto.EngageJourneyDto
+import org.bhargav.jansho.server.dto.JourneyPointDto
+import org.bhargav.jansho.server.dto.JourneyRowDto
 import org.bhargav.jansho.server.dto.EngageFlashDto
 import org.bhargav.jansho.server.dto.EngageSettingsDto
 import org.bhargav.jansho.server.dto.EngageTouchBody
@@ -128,6 +131,18 @@ private data class ImpressionDoc(
     val lastShownAt: Long = 0,
 )
 
+@Serializable
+private data class JourneyDoc(
+    @SerialName("_id") val id: String,
+    val userId: String,
+    val app: String,
+    val screen: String,
+    val shopId: String = "",
+    val pincode: String = "",
+    val at: Long,
+    val exited: Boolean = false,
+)
+
 /**
  * Retention signals: abandoned carts, unfinished onboarding, screen visits, campaigns, and flashes.
  * Screen totals are counters (one row per day/app/screen), so the master tab stays a small indexed read.
@@ -144,6 +159,7 @@ class EngagementService(
     private val campaigns = mongo.db.getCollection<CampaignDoc>("engage_campaigns")
     private val flashes = mongo.db.getCollection<FlashDoc>("engage_flashes")
     private val impressions = mongo.db.getCollection<ImpressionDoc>("engage_impressions")
+    private val journey = mongo.db.getCollection<JourneyDoc>("engage_journey")
     private val orders = mongo.db.getCollection<OrderDoc>("orders")
     private val customers = mongo.db.getCollection<CustomerDoc>("customers")
 
@@ -151,6 +167,9 @@ class EngagementService(
         runCatching {
             stats.createIndex(Indexes.ascending("day"))
             presence.createIndex(Indexes.descending("at"))
+            journey.createIndex(Indexes.descending("at"))
+            journey.createIndex(Indexes.ascending("shopId"))
+            journey.createIndex(Indexes.ascending("pincode"))
             carts.createIndex(Indexes.ascending("open"))
             onboarding.createIndex(Indexes.ascending("completed"))
             campaigns.createIndex(Indexes.ascending("status"))
@@ -365,6 +384,64 @@ class EngagementService(
                 exited = body.exit,
             ),
             com.mongodb.client.model.ReplaceOptions().upsert(true),
+        )
+        runCatching {
+            journey.insertOne(
+                JourneyDoc(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    app = app,
+                    screen = screen,
+                    shopId = body.shopId.trim().take(64),
+                    pincode = body.pincode.filter { it.isDigit() }.take(6),
+                    at = now,
+                    exited = body.exit,
+                ),
+            )
+        }
+    }
+
+    fun journey(days: Int, shopId: String, pincode: String, page: Int, size: Int): EngageJourneyDto {
+        val window = days.coerceIn(1, 90)
+        val from = System.currentTimeMillis() - (window - 1) * 86_400_000L
+        val parts = mutableListOf(gte("at", from))
+        val shop = shopId.trim()
+        val pin = pincode.filter { it.isDigit() }.take(6)
+        if (shop.isNotEmpty()) parts += eq("shopId", shop)
+        if (pin.isNotEmpty()) parts += eq("pincode", pin)
+        val filter = and(parts)
+        val pageSize = size.coerceIn(5, 20)
+        val pageIndex = page.coerceAtLeast(0)
+        val total = journey.countDocuments(filter).toInt()
+        val sample = journey.find(filter).sort(Sorts.descending("at")).limit(4_000).toList()
+        val byDay = LinkedHashMap<String, JourneyPointDto>()
+        val byScreen = HashMap<String, ScreenStatDto>()
+        sample.forEach { row ->
+            val day = dayKey(row.at)
+            val prev = byDay[day]
+            byDay[day] = if (row.exited) {
+                JourneyPointDto(day, prev?.views ?: 0, (prev?.exits ?: 0) + 1)
+            } else {
+                JourneyPointDto(day, (prev?.views ?: 0) + 1, prev?.exits ?: 0)
+            }
+            val key = "${row.app}|${row.screen}"
+            val stat = byScreen[key]
+            byScreen[key] = ScreenStatDto(
+                app = row.app,
+                screen = row.screen,
+                views = (stat?.views ?: 0) + if (row.exited) 0 else 1,
+                exits = (stat?.exits ?: 0) + if (row.exited) 1 else 0,
+            )
+        }
+        val rows = sample.drop(pageIndex * pageSize).take(pageSize).map {
+            JourneyRowDto(it.at, it.app, it.screen, it.userId, it.shopId, it.pincode, it.exited)
+        }
+        return EngageJourneyDto(
+            points = byDay.values.sortedBy { it.day },
+            screens = byScreen.values.sortedByDescending { it.views }.take(8),
+            rows = rows,
+            page = pageIndex,
+            total = total,
         )
     }
 

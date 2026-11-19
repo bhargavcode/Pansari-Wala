@@ -59,6 +59,7 @@ data class EngageTouchRequest(
     val hint: String = "",
     /** cart, screen, or onboard. */
     val kind: String = "screen",
+    val pincode: String = "",
 )
 
 @Serializable
@@ -214,6 +215,67 @@ data class SpendReportDto(val fromMs: Long, val toMs: Long, val orders: List<Spe
 data class NearbyShopsRequest(val lat: Double, val lng: Double, val radiusKm: Double, val query: String = "")
 
 @Serializable
+data class SponsorSlotDto(
+    val active: Boolean = false,
+    val shopId: String = "",
+    val shopName: String = "",
+    val category: String = "",
+    val position: Int = 0,
+    val radiusKm: Double = 0.0,
+    val chargeInr: Int = 0,
+    val expiresAt: Long = 0,
+    val maxChargeInr: Double = 0.0,
+    val stepDownInr: Double = 0.0,
+    val minDays: Int = 1,
+    val maxDays: Int = 30,
+)
+
+@Serializable
+data class SponsorCheckoutDto(
+    val requiresPayment: Boolean = false,
+    val razorpayOrderId: String = "",
+    val amountPaise: Long = 0,
+    val currency: String = "INR",
+    val keyId: String = "",
+    val chargeInr: Int = 0,
+    val slot: SponsorSlotDto? = null,
+)
+
+@Serializable
+data class SponsorConfirmRequest(
+    val razorpayOrderId: String,
+    val razorpayPaymentId: String,
+    val razorpaySignature: String,
+)
+
+@Serializable
+data class SponsorBookRequest(val position: Int, val radiusKm: Double, val days: Int)
+
+@Serializable
+data class CartMatchLineRequest(val name: String, val quantity: Double, val masterProductId: String = "")
+
+@Serializable
+data class CartMatchRequest(val lines: List<CartMatchLineRequest> = emptyList())
+
+@Serializable
+data class CartMatchLineDto(
+    val name: String,
+    val quantity: Double,
+    val available: Boolean = false,
+    val product: ProductDto? = null,
+)
+
+@Serializable
+data class ProductAlternativeDto(
+    val shopName: String,
+    val shopImageUrl: String = "",
+    val distanceKm: Double,
+    val price: Double,
+    val sponsored: Boolean = false,
+    val product: ProductDto,
+)
+
+@Serializable
 data class ShopDto(
     val id: String,
     val name: String,
@@ -238,6 +300,7 @@ data class ShopDto(
     val freeDeliveryAboveInr: Double = 0.0,
     val selfCollectEnabled: Boolean = true,
     val payAtCollectEnabled: Boolean = false,
+    val pastOrderCount: Int = 0,
 )
 
 @Serializable
@@ -941,6 +1004,7 @@ fun ShopDto.toModel() = MarketplaceShop(
     freeDeliveryAboveInr = freeDeliveryAboveInr,
     selfCollectEnabled = selfCollectEnabled,
     payAtCollectEnabled = payAtCollectEnabled,
+    pastOrderCount = pastOrderCount,
 )
 
 fun CatalogSectionDto.toModel() = org.bhargav.jansho.domain.model.CatalogSection(

@@ -6,9 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       deploy_server:
-        description: "Upload server JAR to EC2 and restart"
+        description: "Upload server JAR to the dev EC2 and restart"
         type: boolean
         default: true
+      deploy_prod:
+        description: "Upload the same JAR to the production EC2 (production environment secrets)"
+        type: boolean
+        default: false
       build_ios:
         description: "Build iOS (placeholder — not implemented yet)"
         type: boolean
@@ -98,17 +102,16 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
           echo "ANDROID_KEYSTORE_FILE=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Assemble ${{ matrix.flavor }} APKs
+      - name: Assemble ${{ matrix.flavor }} dev APKs
         env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
           ./gradlew \
-            :androidApp:assemble${{ matrix.task }}Release \
-            :androidApp:assemble${{ matrix.task }}Debug \
+            :androidApp:assembleDev${{ matrix.task }}Release \
+            :androidApp:assembleDev${{ matrix.task }}Debug \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             --parallel --max-workers=4 \
             --no-daemon --stacktrace
@@ -117,7 +120,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-apks-${{ matrix.flavor }}-${{ github.run_id }}
-          path: androidApp/build/outputs/apk/${{ matrix.flavor }}/**/*.apk
+          path: androidApp/build/outputs/apk/dev${{ matrix.task }}/**/*.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -143,7 +146,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="${RUNNER_TEMP}/firebase-sa.json"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
 
-          apk="$(find androidApp/build/outputs/apk -path "*/${FLAVOR}/release/*.apk" | head -1)"
+          apk="$(find androidApp/build/outputs/apk/dev${{ matrix.task }} -path '*/release/*.apk' | head -1)"
           if [ -z "$apk" ]; then
             echo "::error::Release APK for $FLAVOR not found"
             exit 1
@@ -308,6 +311,58 @@ jobs:
           export EC2_HOST EC2_USER
           export EC2_SSH_KEY_PATH="$KEY_PATH"
           export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
+          chmod +x scripts/deploy-server.sh
+          ./scripts/deploy-server.sh
+
+  server-prod:
+    name: Deploy server to production
+    needs: [flags, server]
+    if: |
+      needs.flags.outputs.server_enabled == 'true' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.deploy_prod
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download tested server JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: jansho-server-jar-${{ github.run_id }}
+          path: server/build/libs
+
+      - name: Deploy JAR to production EC2
+        env:
+          EC2_HOST: ${{ secrets.PROD_EC2_HOST }}
+          EC2_USER: ${{ secrets.PROD_EC2_USER }}
+          EC2_DEPLOY_PATH: ${{ secrets.PROD_EC2_DEPLOY_PATH }}
+          EC2_SERVICE_NAME: ${{ secrets.PROD_EC2_SERVICE_NAME }}
+          EC2_SSH_KEY: ${{ secrets.PROD_EC2_SSH_KEY }}
+          CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
+          CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
+          CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
+          PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL }}
+        run: |
+          EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
+          EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$EC2_DEPLOY_PATH" ]; then
+            echo "::error::Set PROD_EC2_HOST, PROD_EC2_SSH_KEY, and PROD_EC2_DEPLOY_PATH on the production GitHub Environment. These are not the dev EC2 secrets."
+            exit 1
+          fi
+          case "$EC2_HOST" in
+            10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*)
+              echo "::error::PROD_EC2_HOST is a private address. GitHub-hosted runners cannot SSH to it. Use the instance public IP, or a runner inside the VPC."
+              exit 1
+              ;;
+          esac
+          KEY_PATH="${RUNNER_TEMP}/ec2_key.pem"
+          printf '%s\n' "$EC2_SSH_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          export EC2_HOST EC2_USER
+          export EC2_SSH_KEY_PATH="$KEY_PATH"
+          export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
+          export PUBLIC_API_BASE_URL="${PUBLIC_API_BASE_URL:-https://api.jansho.com}"
           chmod +x scripts/deploy-server.sh
           ./scripts/deploy-server.sh
 

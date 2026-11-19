@@ -12,6 +12,8 @@ import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.logging.Logging
@@ -77,13 +79,11 @@ class KtorJanshoApi(
             validateResponse { response ->
                 if (response.status.value < 500) {
                     org.bhargav.jansho.engagement.EngagementSignals.success()
+                    org.bhargav.jansho.net.ConnectionSignals.onReachable()
                 }
             }
             handleResponseExceptionWithRequest { cause, _ ->
                 val response = (cause as? ResponseException)?.response
-                if (response != null && response.status.value >= 500) {
-                    org.bhargav.jansho.engagement.EngagementSignals.softFailure()
-                }
                 if (response == null) return@handleResponseExceptionWithRequest
                 val text = runCatching { response.bodyAsText() }.getOrDefault("")
                 val body = runCatching { json.decodeFromString<ApiErrorBody>(text) }.getOrNull()
@@ -133,6 +133,28 @@ class KtorJanshoApi(
                 }
             },
         )
+        install(createClientPlugin("ConnectionGate") {
+            on(Send) { request ->
+                if (!org.bhargav.jansho.platform.isNetworkAvailable()) {
+                    org.bhargav.jansho.net.ConnectionSignals.report(
+                        org.bhargav.jansho.net.ConnectionKind.Offline,
+                    )
+                    throw NoInternetException()
+                }
+                org.bhargav.jansho.net.ConnectionSignals.beginCall()
+                try {
+                    proceed(request)
+                } catch (cause: Throwable) {
+                    if (cause is kotlinx.coroutines.CancellationException && cause !is HttpRequestTimeoutException) {
+                        throw cause
+                    }
+                    org.bhargav.jansho.net.ConnectionSignals.note(cause)
+                    throw cause
+                } finally {
+                    org.bhargav.jansho.net.ConnectionSignals.endCall()
+                }
+            }
+        })
     }.also { http ->
         JwtAuthCache.onInvalidate = {
             http.authProviders
@@ -240,6 +262,30 @@ class KtorJanshoApi(
             parameter("radiusKm", radiusKm)
             parameter("query", query)
         }.body<List<ShopDto>>().map { it.toModel() }
+
+    override suspend fun sponsoredShops(lat: Double, lng: Double): List<MarketplaceShop> =
+        client.get("shops/sponsored") {
+            parameter("lat", lat)
+            parameter("lng", lng)
+        }.body<List<ShopDto>>().map { it.toModel() }
+
+    override suspend fun productAlternatives(shopId: String, query: String, lat: Double, lng: Double): List<ProductAlternativeDto> =
+        client.get("shops/$shopId/alternatives") {
+            parameter("query", query)
+            parameter("lat", lat)
+            parameter("lng", lng)
+        }.body()
+
+    override suspend fun matchCart(shopId: String, body: CartMatchRequest): List<CartMatchLineDto> =
+        client.post("shops/$shopId/cart-match") { setBody(body) }.body()
+
+    override suspend fun sponsorSlot(): SponsorSlotDto = client.get("shop/sponsor").body()
+
+    override suspend fun sponsorCheckout(body: SponsorBookRequest): SponsorCheckoutDto =
+        client.post("shop/sponsor/checkout") { setBody(body) }.body()
+
+    override suspend fun confirmSponsor(body: SponsorConfirmRequest): SponsorSlotDto =
+        client.post("shop/sponsor/confirm") { setBody(body) }.body()
 
     override suspend fun shopCatalog(shopId: String): List<Product> =
         client.get("shops/$shopId/catalog").body<List<ProductDto>>().map { it.toModel() }

@@ -77,7 +77,7 @@ Four products share one Kotlin codebase and one Ktor backend.
 | OTP hashes | Mongo `otp_challenges` | SHA-256 of code, 5 min TTL, deleted after use. |
 | Delivery OTP | order row | Shown to customer; partner must match. |
 | Photos | truncated base64 on partner/order rows | **Done:** multipart → S3 URLs (`AssetStore` + `/uploads`); clients store/fetch HTTPS URLs only.
-| Cleartext HTTP | not used for API | All clients use `https://api.jansho.com`. |
+| Cleartext HTTP | not used for API | Dev clients use `https://dev.api.jansho.com`. Prod clients and the web app use `https://api.jansho.com`. |
 
 **Payment rules**
 - Never trust the client “payment success” flag.

@@ -19,6 +19,9 @@ import org.bhargav.jansho.i18n.UiText
 import org.bhargav.jansho.platform.DeviceLocation
 import org.bhargav.jansho.platform.LocationPermissionDeniedException
 import org.bhargav.jansho.platform.LocationServicesDisabledException
+import org.bhargav.jansho.platform.PlaceDetails
+import org.bhargav.jansho.platform.indianPostalLine
+import org.bhargav.jansho.platform.postalAddress
 import org.bhargav.jansho.platform.reverseGeocode
 import org.bhargav.jansho.platform.PhoneAuthGateway
 import org.bhargav.jansho.platform.PhoneOtpSession
@@ -138,6 +141,10 @@ data class AddressUiState(
     val predictions: List<org.bhargav.jansho.platform.PlacePrediction> = emptyList(),
     val address: String = "",
     val locality: String = "",
+    val city: String = "",
+    val stateName: String = "",
+    val pin: String = "",
+    val country: String = AppConstants.ShopRegistration.DEFAULT_COUNTRY,
     val lat: Double? = null,
     val lng: Double? = null,
     val loading: Boolean = false,
@@ -170,6 +177,20 @@ class AddressViewModel(
         _state.update { it.copy(locality = value, error = null, lat = null, lng = null, locationFilled = false) }
     }
 
+    fun setStateName(value: String) {
+        _state.update { it.copy(stateName = value, error = null, locationFilled = false) }
+    }
+
+    fun setPin(value: String) {
+        _state.update {
+            it.copy(pin = value.filter(Char::isDigit).take(AppConstants.ShopRegistration.ZIP_LENGTH), error = null, locationFilled = false)
+        }
+    }
+
+    fun setCountry(value: String) {
+        _state.update { it.copy(country = value, error = null, locationFilled = false) }
+    }
+
     fun setPlaceQuery(value: String) {
         searchJob?.cancel()
         if (value.isBlank()) {
@@ -199,17 +220,7 @@ class AddressViewModel(
                 }
                 return@launch
             }
-            _state.update {
-                it.copy(
-                    loading = false,
-                    placeQuery = details.formattedAddress,
-                    predictions = emptyList(),
-                    address = details.formattedAddress,
-                    locality = details.locality.ifBlank { it.locality },
-                    lat = details.lat,
-                    lng = details.lng,
-                )
-            }
+            _state.update { it.withPlace(details).copy(loading = false) }
         }
     }
 
@@ -242,17 +253,7 @@ class AddressViewModel(
                         error = UiText.res(Res.string.error_location_address_not_found),
                     )
                 } else {
-                    it.copy(
-                        locating = false,
-                        placeQuery = details.formattedAddress,
-                        predictions = emptyList(),
-                        noPlaceResults = false,
-                        address = details.formattedAddress,
-                        locality = details.locality.ifBlank { it.locality },
-                        lat = geo.lat,
-                        lng = geo.lng,
-                        locationFilled = true,
-                    )
+                    it.withPlace(details).copy(locating = false, locationFilled = true, lat = geo.lat, lng = geo.lng)
                 }
             }
         }
@@ -294,7 +295,8 @@ class AddressViewModel(
                 _state.update { it.copy(loading = false, error = UiText.res(Res.string.error_profile_required)) }
                 return@launch
             }
-            if (s.address.isBlank() || s.locality.isBlank()) {
+            val line = if (s.locationFilled && s.placeQuery.isNotBlank()) s.placeQuery else s.savedLine()
+            if (line.isBlank() || (s.locality.isBlank() && s.city.isBlank())) {
                 _state.update { it.copy(loading = false, error = UiText.res(Res.string.error_address_required)) }
                 return@launch
             }
@@ -308,9 +310,9 @@ class AddressViewModel(
             val (lat, lng) = coords
             runCatching {
                 if (requireName) {
-                    api.updateProfile(s.name, s.address, s.locality, lat, lng)
+                    api.updateProfile(s.name, line, s.locality.ifBlank { s.city }, lat, lng)
                 } else {
-                    api.saveAddress(s.address, s.locality, lat, lng)
+                    api.saveAddress(line, s.locality.ifBlank { s.city }, lat, lng)
                 }
             }.onSuccess { profile ->
                 preferences.setCachedCustomerProfile(profile)
@@ -327,8 +329,25 @@ class AddressViewModel(
 
     private suspend fun resolveCoordinates(state: AddressUiState): Pair<Double, Double>? {
         state.lat?.let { lat -> state.lng?.let { lng -> return lat to lng } }
-        val query = listOf(state.address, state.locality, "India").filter { it.isNotBlank() }.joinToString(", ")
+        val query = state.savedLine()
         geocodeAddress(query)?.let { return it.lat to it.lng }
         return runCatching { location.currentOrDefault() }.getOrNull()?.let { it.lat to it.lng }
     }
 }
+
+private fun AddressUiState.withPlace(details: PlaceDetails): AddressUiState = copy(
+    placeQuery = details.postalAddress(),
+    predictions = emptyList(),
+    noPlaceResults = false,
+    address = details.street.ifBlank { address },
+    locality = details.locality.ifBlank { details.city }.ifBlank { locality },
+    city = details.city.ifBlank { city },
+    stateName = details.state.ifBlank { stateName },
+    pin = details.pin.ifBlank { pin },
+    country = details.country.ifBlank { country },
+    lat = details.lat,
+    lng = details.lng,
+)
+
+private fun AddressUiState.savedLine(): String =
+    indianPostalLine(address, locality, city, stateName, pin, country).ifBlank { address }

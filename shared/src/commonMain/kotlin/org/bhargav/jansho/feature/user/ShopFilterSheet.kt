@@ -87,7 +87,11 @@ fun ShopFilterSheet(
     val sortedShopTypes = orderedShopTypes(recent)
     AppBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
@@ -141,18 +145,23 @@ fun ShopFilterSheet(
                     Text(label)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = {
-                    radius = AppConstants.DEFAULT_SEARCH_RADIUS_KM.coerceIn(minRadiusKm, AppConstants.MAX_SEARCH_RADIUS_KM).toFloat()
-                    sort = ShopSortOption.DISTANCE_ASC
-                    types = emptySet()
-                }) { Text(stringResource(Res.string.action_clear)) }
-                UserPrimaryButton(
-                    text = stringResource(Res.string.action_apply),
-                    onClick = { onApply(ShopFilter(radius.toDouble(), types, sort)) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        }
+        HorizontalDivider()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = {
+                radius = AppConstants.DEFAULT_SEARCH_RADIUS_KM.coerceIn(minRadiusKm, AppConstants.MAX_SEARCH_RADIUS_KM).toFloat()
+                sort = ShopSortOption.DISTANCE_ASC
+                types = emptySet()
+            }) { Text(stringResource(Res.string.action_clear)) }
+            UserPrimaryButton(
+                text = stringResource(Res.string.action_apply),
+                onClick = { onApply(ShopFilter(radius.toDouble(), types, sort)) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

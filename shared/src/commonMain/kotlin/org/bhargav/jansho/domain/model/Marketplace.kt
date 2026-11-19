@@ -117,6 +117,8 @@ data class MarketplaceShop(
     val selfCollectEnabled: Boolean = true,
     /** Self-collection orders may be paid at the counter. */
     val payAtCollectEnabled: Boolean = false,
+    /** Paid orders this customer already placed here. Zero for shops they have not bought from. */
+    val pastOrderCount: Int = 0,
 )
 
 /** Admin-defined master category; [id] is [AppConstants.UNCATEGORIZED_CATEGORY_ID] for products without one. */

@@ -285,6 +285,14 @@ class CartStore(private val preferences: AppPreferences) {
         _lines.value = emptyList()
     }
 
+    /** Moves the cart to [shopId] and drops the previous shop's lines. Caller adds what the new shop stocks. */
+    fun switchShop(shopId: String, shopName: String?) {
+        _shopId.value = shopId
+        _shopName.value = shopName
+        _lines.value = emptyList()
+        retry = null
+    }
+
     private var retry: Pair<String, String>? = null
 
     /** Failed payment transaction to reuse on the next checkout of [shopId] (same transaction id). */

@@ -25,6 +25,7 @@ class JanshoApplication : Application(), KoinComponent {
         super.onCreate()
         AppProductHolder.current = AppProduct.fromName(BuildConfig.APP_PRODUCT)
         ApiRuntime.baseUrl = BuildConfig.API_BASE_URL
+        org.bhargav.jansho.platform.FirebaseAppConfig.projectNumber = BuildConfig.FIREBASE_PROJECT_NUMBER
         ApiRuntime.isDebugBuild = BuildConfig.DEBUG
         initKoin {
             androidLogger(Level.ERROR)

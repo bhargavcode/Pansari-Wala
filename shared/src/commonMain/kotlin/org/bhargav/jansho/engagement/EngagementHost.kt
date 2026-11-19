@@ -76,10 +76,13 @@ fun BoxScope.EngagementHost(
         if (screen.isBlank() || screen == "splash") return@LaunchedEffect
         val deviceId = runCatching { preferences.getOrCreateDeviceId() }.getOrDefault("")
         val signedIn = preferences.hasSession()
+        val profile = runCatching { preferences.getCachedCustomerProfile() }.getOrNull()
+        val pin = PIN.find("${profile?.address.orEmpty()} ${profile?.locality.orEmpty()}")?.value.orEmpty()
+        val shop = if (app == "USER") cart.shopId.value.orEmpty() else ""
         if (previous != null && previous != screen && previous != "splash") {
-            postTouch(api, preferences, signedIn, EngageTouchRequest(app, previous, exit = true, deviceId = deviceId))
+            postTouch(api, preferences, signedIn, EngageTouchRequest(app, previous, exit = true, deviceId = deviceId, shopId = shop, pincode = pin))
         }
-        postTouch(api, preferences, signedIn, EngageTouchRequest(app, screen, deviceId = deviceId))
+        postTouch(api, preferences, signedIn, EngageTouchRequest(app, screen, deviceId = deviceId, shopId = shop, pincode = pin))
         onboardStep(app, screen)?.let { (step, done) ->
             postTouch(
                 api,
@@ -176,6 +179,8 @@ private suspend fun postTouch(api: JanshoApi, preferences: AppPreferences, signe
     }
 }
 
+private val PIN = Regex("\\b\\d{6}\\b")
+
 /** Null when this screen is not an onboarding step. */
 fun onboardStep(app: String, screen: String): Pair<String, Boolean>? = when (app) {
     "USER" -> when (screen) {
@@ -201,17 +206,5 @@ fun onboardStep(app: String, screen: String): Pair<String, Boolean>? = when (app
 
 @Composable
 fun MaintenanceScreen(message: String, onRetry: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(Res.string.maintenance_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(message, style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = onRetry) { Text(stringResource(Res.string.maintenance_retry)) }
-            }
-        }
-    }
+    org.bhargav.jansho.designsystem.MaintenanceNotice(message, onRetry)
 }

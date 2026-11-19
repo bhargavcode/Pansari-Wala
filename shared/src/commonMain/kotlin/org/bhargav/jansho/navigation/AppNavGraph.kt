@@ -64,6 +64,7 @@ import org.koin.compose.koinInject
 import org.bhargav.jansho.generated.resources.Res
 import org.bhargav.jansho.generated.resources.action_show
 import org.bhargav.jansho.generated.resources.error_session_expired_login
+import org.bhargav.jansho.generated.resources.stock_req_action
 
 private val navSavedStateConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
@@ -111,6 +112,7 @@ fun AppNavGraph(
     var previousScreen by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val openAction = stringResource(Res.string.action_show)
+    val requestStockAction = stringResource(Res.string.stock_req_action)
     val sessionExpiredMessage = stringResource(Res.string.error_session_expired_login)
 
     fun replaceAll(route: AppRoute) {
@@ -124,6 +126,15 @@ fun AppNavGraph(
 
     fun pop() {
         if (backStack.size > 1) backStack.removeLastOrNull()
+    }
+
+    fun openLowStock(productId: String?) {
+        if (productId != null) {
+            push(AppRoute.ProductDetail(productId, requestStock = true))
+        } else {
+            val current = backStack.lastOrNull() as? AppRoute.InventoryList
+            if (current?.lowStockOnly != true) push(AppRoute.InventoryList(lowStockOnly = true))
+        }
     }
 
     LaunchedEffect(backStack.lastOrNull()) {
@@ -154,19 +165,24 @@ fun AppNavGraph(
         NotificationRouter.events.collect { notification ->
             val result = snackbarHostState.showSnackbar(
                 message = "${notification.title}: ${notification.body}",
-                actionLabel = if (notification.orderId != null || notification.type == AppConstants.Notification.TYPE_SUPPLY || isEngageNotification(notification.type)) openAction else null,
+                actionLabel = when (notification.type) {
+                    AppConstants.Notification.TYPE_LOW_STOCK -> requestStockAction
+                    else -> if (
+                        notification.orderId != null ||
+                        notification.type == AppConstants.Notification.TYPE_SUPPLY ||
+                        isEngageNotification(notification.type)
+                    ) openAction else null
+                },
                 duration = SnackbarDuration.Long,
             )
             if (result == SnackbarResult.ActionPerformed) {
                 posEngageRoute(notification.type, notification.orderId)?.let { push(it); return@collect }
-                if (notification.type == AppConstants.Notification.TYPE_SUPPLY) {
-                    push(AppRoute.Suppliers)
-                } else if (notification.type == AppConstants.Notification.TYPE_ONLINE_ORDER ||
-                    notification.type == AppConstants.Notification.TYPE_PAYMENT_CONFIRM
-                ) {
-                    push(AppRoute.OnlineOrders)
-                } else {
-                    notification.orderId?.let { push(AppRoute.OrdersWorkspace(it)) }
+                when (notification.type) {
+                    AppConstants.Notification.TYPE_LOW_STOCK -> openLowStock(notification.orderId)
+                    AppConstants.Notification.TYPE_SUPPLY -> push(AppRoute.Suppliers)
+                    AppConstants.Notification.TYPE_ONLINE_ORDER,
+                    AppConstants.Notification.TYPE_PAYMENT_CONFIRM -> push(AppRoute.OnlineOrders)
+                    else -> notification.orderId?.let { push(AppRoute.OrdersWorkspace(it)) }
                 }
             }
         }
@@ -181,6 +197,7 @@ fun AppNavGraph(
         NotificationOpenRequests.consume()
         posEngageRoute(request.type, request.orderId)?.let { push(it); return@LaunchedEffect }
         when {
+            request.type == AppConstants.Notification.TYPE_LOW_STOCK -> openLowStock(request.orderId)
             request.type == AppConstants.Notification.TYPE_ONLINE_ORDER ||
                 request.type == AppConstants.Notification.TYPE_PAYMENT_CONFIRM -> {
                 if (backStack.lastOrNull() !is AppRoute.OnlineOrders) push(AppRoute.OnlineOrders)
@@ -326,6 +343,7 @@ fun AppNavGraph(
                     is AppRoute.ProductDetail -> NavEntry(route) {
                         InventoryProductDetailScreen(
                             productId = route.productId,
+                            openStockRequest = route.requestStock,
                             onBack = { pop() },
                             onEdit = { productId -> push(AppRoute.AddEditInventory(productId)) },
                         )

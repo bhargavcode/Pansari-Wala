@@ -55,6 +55,12 @@ interface JanshoApi {
     suspend fun cancelAccountDeletion(): CustomerProfile
 
     suspend fun nearbyShops(lat: Double, lng: Double, radiusKm: Double, query: String): List<MarketplaceShop>
+    suspend fun sponsoredShops(lat: Double, lng: Double): List<MarketplaceShop>
+    suspend fun productAlternatives(shopId: String, query: String, lat: Double, lng: Double): List<ProductAlternativeDto>
+    suspend fun matchCart(shopId: String, body: CartMatchRequest): List<CartMatchLineDto>
+    suspend fun sponsorSlot(): SponsorSlotDto
+    suspend fun sponsorCheckout(body: SponsorBookRequest): SponsorCheckoutDto
+    suspend fun confirmSponsor(body: SponsorConfirmRequest): SponsorSlotDto
     suspend fun shopCatalog(shopId: String): List<Product>
     suspend fun shopInfo(shopId: String, lat: Double, lng: Double): MarketplaceShop
     suspend fun catalogSections(

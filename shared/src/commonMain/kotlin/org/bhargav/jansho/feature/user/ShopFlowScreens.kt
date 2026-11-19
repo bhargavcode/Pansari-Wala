@@ -171,6 +171,7 @@ import org.bhargav.jansho.generated.resources.user_cart_items
 fun ShopCatalogScreen(
     shopId: String,
     onOpenCart: () -> Unit,
+    onSwitchShop: (String) -> Unit = {},
     onOpenCategory: (category: CatalogCategory?, query: String) -> Unit,
     onOpenProduct: (productId: String) -> Unit,
     onBack: () -> Unit,
@@ -273,11 +274,19 @@ fun ShopCatalogScreen(
                         val sections = data.visibleSections
                         if (sections.isEmpty() && !data.searching) {
                             item(key = "empty", contentType = "empty") {
-                                Text(
-                                    stringResource(Res.string.catalog_no_products),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(16.dp),
-                                )
+                                Column {
+                                    Text(
+                                        stringResource(Res.string.catalog_no_products),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(16.dp),
+                                    )
+                                    ProductElsewhereRail(
+                                        shopId = shopId,
+                                        query = data.productQuery,
+                                        cart = cart,
+                                        onSwitched = onSwitchShop,
+                                    )
+                                }
                             }
                         }
                         val searchQuery = data.productQuery.trim()

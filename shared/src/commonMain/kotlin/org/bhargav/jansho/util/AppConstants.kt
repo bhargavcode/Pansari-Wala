@@ -6,6 +6,14 @@ object AppConstants {
     const val IOS_APPLE_LANGUAGES_KEY: String = "AppleLanguages"
 
     const val DEFAULT_SEARCH_RADIUS_KM: Double = 20.0
+    /** Sponsored list positions. 1 is the first card and the highest charge. */
+    const val SPONSOR_MIN_POSITION: Int = 1
+    const val SPONSOR_MAX_POSITION: Int = 50
+    const val SPONSOR_DEFAULT_RADIUS_KM: Double = 15.0
+    const val SPONSOR_MIN_RADIUS_KM: Double = 1.0
+    const val SPONSOR_MAX_RADIUS_KM: Double = 50.0
+    const val SPONSOR_DEFAULT_DAYS: Int = 7
+    const val SPONSOR_MAX_DAYS: Int = 30
     /** Fallback when the server's public config is unreachable; admin overrides it in master settings. */
     const val MIN_SEARCH_RADIUS_KM: Double = 1.0
     const val MAX_SEARCH_RADIUS_KM: Double = 50.0
@@ -174,13 +182,24 @@ object AppConstants {
     const val WEB_EXIT_SETTLE_MS: Long = 700L
     /** Back presses the web app absorbs between two user interactions (each interaction tops guards up). */
     const val WEB_BACK_GUARDS: Int = 5
-    const val API_HOST: String = "api.jansho.com"
-    /** EC2 API for all platforms (debug + release). Override via Android `API_BASE_URL` env/property. */
-    const val API_BASE_URL: String = "https://api.jansho.com"
+    const val DEV_API_HOST: String = "dev.api.jansho.com"
+    const val PROD_API_HOST: String = "api.jansho.com"
+    /** Dev track. Android `dev`, iOS `JanshoTrack=dev`. Firebase project `jansho-dev`. */
+    const val DEV_API_BASE_URL: String = "https://dev.api.jansho.com"
+    /** Prod track. Android `prod`, iOS `JanshoTrack=prod`, and the jansho.com web app. Firebase project `jansho`. */
+    const val PROD_API_BASE_URL: String = "https://api.jansho.com"
+    const val API_HOST: String = DEV_API_HOST
+    /** Shared default is dev so an unconfigured client cannot reach production. */
+    const val API_BASE_URL: String = DEV_API_BASE_URL
     const val DEFAULT_API_BASE_URL: String = API_BASE_URL
     const val IOS_API_BASE_URL: String = API_BASE_URL
-    /** Retired hosts; any base URL pointing here is replaced by [API_BASE_URL]. */
-    val LEGACY_API_HOSTS: List<String> = listOf("35.172.232.196", "52.1.25.27", "api.pansariwala.shop")
+    /** Retired hosts; any base URL pointing here is replaced by the dev API. */
+    val LEGACY_API_HOSTS: List<String> = listOf(
+        "35.172.232.196",
+        "52.1.25.27",
+        "api.pansariwala.shop",
+        "16.4.81.103",
+    )
     const val API_HEALTH_PATH: String = "health"
 
     /** App language sent on every API call; the server answers names and messages in it. */
@@ -225,6 +244,8 @@ object AppConstants {
         S3Prefix.SHOPS_PRODUCT_IMAGES,
         S3Prefix.SHOPS_BORROWERS,
     )
+    /** Show a gentle "still working" note once a call has been open this long. */
+    const val SLOW_NOTICE_MS: Long = 4_000L
     const val HTTP_CONNECT_TIMEOUT_MS: Long = 10_000L
     const val HTTP_REQUEST_TIMEOUT_MS: Long = 12_000L
     const val HTTP_SOCKET_TIMEOUT_MS: Long = 12_000L
@@ -261,7 +282,7 @@ object AppConstants {
     const val OTP_MODE_DEV: String = "dev"
     const val OTP_MODE_FIREBASE: String = "firebase"
     /** Firebase Cloud project number (`project_number` in google-services.json) for Play Integrity. */
-    const val FIREBASE_PROJECT_NUMBER: Long = 272408187713L
+    const val FIREBASE_PROJECT_NUMBER: Long = 562526054499L
     /** WhatsApp-style: high visual quality JPEG after downscale. */
     const val PHOTO_JPEG_QUALITY: Int = 82
     const val PHOTO_JPEG_QUALITY_MIN: Int = 55
@@ -388,6 +409,8 @@ object AppConstants {
         const val TYPE_UDHAAR: String = "udhaar"
         /** Automatic supplier restock request; opens the suppliers screen. */
         const val TYPE_SUPPLY: String = "supply"
+        /** Sale left items low or out of stock. [ShopNotification.orderId] is the product id when only one item is low. */
+        const val TYPE_LOW_STOCK: String = "low_stock"
         /** Minimum gap between automatic restock requests for the same product. */
         const val SUPPLY_AUTO_COOLDOWN_MS: Long = MILLIS_PER_DAY
         /** iOS local notification userInfo keys, read back when the user taps the alert. */

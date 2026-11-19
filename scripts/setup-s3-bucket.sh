@@ -60,10 +60,10 @@ CORS=$(cat <<'EOF'
       "AllowedOrigins": [
         "https://jansho.com",
         "https://www.jansho.com",
+        "https://jansho.com",
+        "https://www.jansho.com",
         "https://api.jansho.com",
-        "https://pansariwala.shop",
-        "https://www.pansariwala.shop",
-        "https://api.pansariwala.shop",
+        "https://dev.api.jansho.com",
         "http://localhost:8080",
         "http://127.0.0.1:8080"
       ],

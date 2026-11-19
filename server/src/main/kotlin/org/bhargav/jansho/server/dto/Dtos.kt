@@ -200,6 +200,8 @@ data class ShopDto(
     val selfCollectEnabled: Boolean = true,
     /** Self-collection orders may be paid at the counter. */
     val payAtCollectEnabled: Boolean = false,
+    /** Paid orders this customer has placed at the shop. Used to rank shops they already buy from. */
+    val pastOrderCount: Int = 0,
 )
 
 /** Automatic udhaar reminder settings of a shop. */
@@ -446,6 +448,10 @@ data class PlatformSettingsDto(
     val partnerRegistrationEnabled: Boolean = true,
     val paymentMode: String = "DIRECT_UPI",
     val paymentWindowMinutes: Int = 5,
+    val sponsorMaxChargeInr: Double = 2500.0,
+    val sponsorStepDownInr: Double = 50.0,
+    val sponsorMinDays: Int = 1,
+    val sponsorMaxDays: Int = 30,
     /** Read-only: server has Cashfree / Razorpay keys configured. */
     val cashfreeConfigured: Boolean = false,
     val razorpayConfigured: Boolean = false,

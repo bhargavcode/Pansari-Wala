@@ -9,8 +9,13 @@ import org.bhargav.jansho.platform.BrowserBackBridge
 import org.bhargav.jansho.platform.WebExitGuard
 import org.bhargav.jansho.platform.OtpStatusHost
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -55,8 +60,15 @@ import org.bhargav.jansho.generated.resources.notification_rationale_point_order
 import org.bhargav.jansho.generated.resources.maintenance_body
 import org.bhargav.jansho.generated.resources.notification_rationale_title
 import org.bhargav.jansho.api.JanshoApi
+import org.bhargav.jansho.api.ApiException
+import org.bhargav.jansho.designsystem.ConnectionProblemScreen
+import org.bhargav.jansho.designsystem.PosConnectionCard
+import org.bhargav.jansho.designsystem.SlowConnectionHint
 import org.bhargav.jansho.engagement.EngagementSignals
 import org.bhargav.jansho.engagement.MaintenanceScreen
+import org.bhargav.jansho.net.ConnectionKind
+import org.bhargav.jansho.net.ConnectionSignals
+import org.bhargav.jansho.platform.isNetworkAvailable
 
 @Composable
 fun App(
@@ -90,6 +102,28 @@ fun App(
     val serverDown by EngagementSignals.down.collectAsStateWithLifecycle()
     val maintenanceOn by EngagementSignals.maintenance.collectAsStateWithLifecycle()
     val maintenanceMessage by EngagementSignals.message.collectAsStateWithLifecycle()
+    val connectionProblem by ConnectionSignals.problem.collectAsStateWithLifecycle()
+    val slowHint by ConnectionSignals.slowHint.collectAsStateWithLifecycle()
+    fun retryConnection() {
+        scope.launch {
+            if (!isNetworkAvailable()) {
+                ConnectionSignals.report(ConnectionKind.Offline)
+                return@launch
+            }
+            runCatching { api.publicConfig() }
+                .onSuccess {
+                    EngagementSignals.success()
+                    EngagementSignals.setMaintenance(it.maintenance, it.maintenanceMessage)
+                    ConnectionSignals.onReachable()
+                    ConnectionSignals.fireRetry()
+                }
+                .onFailure { error ->
+                    val status = (error as? ApiException)?.status
+                    if (status != null && status >= 500) EngagementSignals.hardFailure()
+                    else ConnectionSignals.note(error)
+                }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { api.publicConfig() }
@@ -98,10 +132,8 @@ fun App(
                     EngagementSignals.setMaintenance(it.maintenance, it.maintenanceMessage)
                 }
                 .onFailure { error ->
-                    val status = (error as? org.bhargav.jansho.api.ApiException)?.status
-                    if ((status != null && status >= 500) || product != AppProduct.POS) {
-                        EngagementSignals.hardFailure()
-                    }
+                    val status = (error as? ApiException)?.status
+                    if (status != null && status >= 500) EngagementSignals.hardFailure()
                 }
             delay(20_000)
         }
@@ -187,26 +219,34 @@ fun App(
                         onDismiss = { close(allow = false) },
                     )
                 }
-                if (serverDown || maintenanceOn) {
+                val blocking = when {
+                    maintenanceOn -> ConnectionKind.Server
+                    product != AppProduct.POS && (serverDown || connectionProblem != null) ->
+                        connectionProblem ?: ConnectionKind.Server
+                    product == AppProduct.POS && (serverDown || connectionProblem == ConnectionKind.Server) ->
+                        ConnectionKind.Server
+                    else -> null
+                }
+                if (maintenanceOn) {
                     val fallback = stringResource(Res.string.maintenance_body)
                     MaintenanceScreen(
-                        message = if (maintenanceOn && maintenanceMessage.isNotBlank()) maintenanceMessage else fallback,
-                        onRetry = {
-                            scope.launch {
-                                runCatching { api.publicConfig() }
-                                    .onSuccess {
-                                        EngagementSignals.success()
-                                        EngagementSignals.setMaintenance(it.maintenance, it.maintenanceMessage)
-                                    }
-                                    .onFailure { error ->
-                                        val status = (error as? org.bhargav.jansho.api.ApiException)?.status
-                                        if (status != null && status >= 500 || product != AppProduct.POS) {
-                                            EngagementSignals.hardFailure()
-                                        }
-                                    }
-                            }
-                        },
+                        message = if (maintenanceMessage.isNotBlank()) maintenanceMessage else fallback,
+                        onRetry = { retryConnection() },
                     )
+                } else if (blocking != null) {
+                    ConnectionProblemScreen(kind = blocking, onRetry = { retryConnection() })
+                } else if (product == AppProduct.POS && connectionProblem != null) {
+                    Box(Modifier.fillMaxSize().zIndex(3f), contentAlignment = Alignment.TopCenter) {
+                        PosConnectionCard(
+                            kind = connectionProblem ?: ConnectionKind.Offline,
+                            onRetry = { retryConnection() },
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                } else if (slowHint) {
+                    Box(Modifier.fillMaxSize().zIndex(3f), contentAlignment = Alignment.TopCenter) {
+                        SlowConnectionHint(Modifier.padding(top = 8.dp))
+                    }
                 }
             }
         }

@@ -142,4 +142,28 @@ data class EngageTouchBody(
     val itemCount: Int = 0,
     val hint: String = "",
     val kind: String = "screen",
+    val pincode: String = "",
+)
+
+@Serializable
+data class JourneyPointDto(val day: String, val views: Int = 0, val exits: Int = 0)
+
+@Serializable
+data class JourneyRowDto(
+    val at: Long,
+    val app: String,
+    val screen: String,
+    val userId: String = "",
+    val shopId: String = "",
+    val pincode: String = "",
+    val exited: Boolean = false,
+)
+
+@Serializable
+data class EngageJourneyDto(
+    val points: List<JourneyPointDto> = emptyList(),
+    val screens: List<ScreenStatDto> = emptyList(),
+    val rows: List<JourneyRowDto> = emptyList(),
+    val page: Int = 0,
+    val total: Int = 0,
 )

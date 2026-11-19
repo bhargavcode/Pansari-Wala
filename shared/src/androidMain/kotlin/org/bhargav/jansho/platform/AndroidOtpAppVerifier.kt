@@ -27,6 +27,11 @@ import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Set from the Android app track (`dev` test Firebase project, `prod` ProdApps project). */
+object FirebaseAppConfig {
+    var projectNumber: Long = AppConstants.FIREBASE_PROJECT_NUMBER
+}
+
 /** Play Integrity proof (no UI); falls back to an in-app reCAPTCHA dialog, never the external browser. */
 class AndroidOtpAppVerifier(private val context: Context) : OtpAppVerifier {
 
@@ -48,7 +53,7 @@ class AndroidOtpAppVerifier(private val context: Context) : OtpAppVerifier {
         val nonce = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP)
         val request = IntegrityTokenRequest.builder()
             .setNonce(nonce)
-            .setCloudProjectNumber(AppConstants.FIREBASE_PROJECT_NUMBER)
+            .setCloudProjectNumber(FirebaseAppConfig.projectNumber)
             .build()
         val manager = IntegrityManagerFactory.create(context.applicationContext)
         return suspendCancellableCoroutine { cont ->

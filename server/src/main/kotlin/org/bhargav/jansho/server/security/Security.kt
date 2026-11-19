@@ -102,6 +102,8 @@ class Security(
         return MessageDigest.isEqual(a, b)
     }
 
+    fun razorpayKeyId(): String = config.razorpayKeyId.ifBlank { "rzp_test_dev" }
+
     fun verifyRazorpaySignature(orderId: String, paymentId: String, signature: String): Boolean {
         if (!config.paymentsEnabled) {
             return config.devAuth && (signature == "dev" || signature.isNotBlank())

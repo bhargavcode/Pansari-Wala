@@ -34,6 +34,8 @@ data class MarketUiState(
     val minRadiusKm: Double = AppConstants.MIN_SEARCH_RADIUS_KM,
     val allShops: List<MarketplaceShop> = emptyList(),
     val shops: List<MarketplaceShop> = emptyList(),
+    /** Live sponsored placements. Category chips filter this list; radius, search, and sort do not. */
+    val sponsored: List<MarketplaceShop> = emptyList(),
     val selectedShopTypes: Set<ShopType> = emptySet(),
     /** Most recently picked first; drives chip order on this device only. */
     val recentShopTypes: List<ShopType> = emptyList(),
@@ -62,6 +64,8 @@ class MarketViewModel(
     private var searchJob: Job? = null
     private var lastLat: Double? = null
     private var lastLng: Double? = null
+    private var sponsoredAll: List<MarketplaceShop> = emptyList()
+    private var sponsoredKey: String? = null
     private var homeLoaded = false
     private var locationPromptDismissed = false
 
@@ -326,6 +330,13 @@ class MarketViewModel(
             api.nearbyShops(lat, lng, _state.value.radiusKm, _state.value.query)
         }.onSuccess { shops ->
             homeLoaded = true
+            val key = "$lat,$lng"
+            if (sponsoredKey != key) {
+                runCatching { api.sponsoredShops(lat, lng) }.onSuccess {
+                    sponsoredAll = it
+                    sponsoredKey = key
+                }
+            }
             _state.update { it.copy(loading = false, allShops = shops, error = null) }
             applyFilters()
         }.onFailure { err ->
@@ -340,7 +351,7 @@ class MarketViewModel(
         if (current.selectedShopTypes.isNotEmpty()) {
             result = result.filter { it.shopType in current.selectedShopTypes }
         }
-        result = when (current.sortOption) {
+        val ranked = when (current.sortOption) {
             ShopSortOption.DISTANCE_ASC ->
                 result.sortedWith(compareBy<MarketplaceShop> { it.distanceKm }.thenByDescending { it.rating })
             ShopSortOption.DISTANCE_DESC -> result.sortedByDescending { it.distanceKm }
@@ -352,7 +363,11 @@ class MarketViewModel(
             ShopSortOption.NAME_ASC -> result.sortedBy { it.name.lowercase() }
             ShopSortOption.NAME_DESC -> result.sortedByDescending { it.name.lowercase() }
         }
-        _state.update { it.copy(shops = result) }
+        val bought = ranked.filter { it.pastOrderCount > 0 }.sortedByDescending { it.pastOrderCount }
+        val rest = ranked.filter { it.pastOrderCount == 0 }
+        val types = current.selectedShopTypes
+        val sponsored = if (types.isEmpty()) sponsoredAll else sponsoredAll.filter { it.shopType in types }
+        _state.update { it.copy(shops = bought + rest, sponsored = sponsored) }
     }
 
     private fun handleLocationFailure(err: Throwable) {

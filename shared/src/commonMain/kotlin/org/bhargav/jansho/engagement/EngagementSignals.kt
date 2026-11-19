@@ -3,6 +3,8 @@ package org.bhargav.jansho.engagement
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.bhargav.jansho.net.ConnectionKind
+import org.bhargav.jansho.net.ConnectionSignals
 
 /** Server-down and master maintenance flags. The app covers every screen while either is set. */
 object EngagementSignals {
@@ -20,6 +22,9 @@ object EngagementSignals {
     fun success() {
         streak = 0
         _down.value = false
+        if (ConnectionSignals.problem.value == ConnectionKind.Server) {
+            ConnectionSignals.onReachable()
+        }
     }
 
     /** A single failed call is not enough; two in a row means the server is unhealthy. */
@@ -30,6 +35,7 @@ object EngagementSignals {
 
     fun hardFailure() {
         _down.value = true
+        ConnectionSignals.report(ConnectionKind.Server)
     }
 
     fun setMaintenance(enabled: Boolean, message: String) {

@@ -35,6 +35,7 @@ import org.bhargav.jansho.platform.mapPhoneAuthError
 import org.bhargav.jansho.platform.otpCountdown
 import org.bhargav.jansho.platform.otpRetryAfterSec
 import org.bhargav.jansho.platform.pickLocationOnMap
+import org.bhargav.jansho.platform.postalAddress
 import org.bhargav.jansho.platform.reverseGeocode
 import org.bhargav.jansho.platform.sanitizeOtpInput
 import org.bhargav.jansho.platform.searchPlaces
@@ -257,8 +258,11 @@ class ShopRegistrationViewModel(
                     placeQuery = details.formattedAddress,
                     predictions = emptyList(),
                     draft = it.draft.copy(
-                        address = details.formattedAddress,
-                        city = details.locality.ifBlank { it.draft.city },
+                        address = details.street.ifBlank { details.postalAddress() },
+                        city = details.city.ifBlank { details.locality }.ifBlank { it.draft.city },
+                        state = details.state.ifBlank { it.draft.state },
+                        zip = details.pin.ifBlank { it.draft.zip },
+                        country = details.country.ifBlank { it.draft.country },
                         lat = details.lat,
                         lng = details.lng,
                     ),
@@ -293,23 +297,21 @@ class ShopRegistrationViewModel(
                 return@launch
             }
             val pinMissing = _state.value.draft.lat == null || _state.value.draft.lng == null
-            val details = if (pinMissing) reverseGeocode(geo.lat, geo.lng) else null
+            val details = reverseGeocode(geo.lat, geo.lng)
             _state.update {
                 val d = it.draft.copy(deviceLat = geo.lat, deviceLng = geo.lng)
+                val filled = if (details == null) d else d.copy(
+                    address = details.street.ifBlank { details.postalAddress() }.ifBlank { d.address },
+                    city = details.city.ifBlank { details.locality }.ifBlank { d.city },
+                    state = details.state.ifBlank { d.state },
+                    zip = details.pin.ifBlank { d.zip },
+                    country = details.country.ifBlank { d.country },
+                )
                 it.copy(
                     locating = false,
-                    placeQuery = details?.formattedAddress ?: it.placeQuery,
+                    placeQuery = details?.postalAddress()?.ifBlank { null } ?: it.placeQuery,
                     predictions = emptyList(),
-                    draft = if (pinMissing) {
-                        d.copy(
-                            lat = geo.lat,
-                            lng = geo.lng,
-                            address = details?.formattedAddress?.ifBlank { null } ?: d.address,
-                            city = details?.locality?.ifBlank { null } ?: d.city,
-                        )
-                    } else {
-                        d
-                    },
+                    draft = if (pinMissing) filled.copy(lat = geo.lat, lng = geo.lng) else filled,
                 )
             }
         }
@@ -341,8 +343,9 @@ class ShopRegistrationViewModel(
             }
             val fallback = if (picked.address.isBlank()) reverseGeocode(picked.lat, picked.lng) else null
             val address = picked.address.ifBlank { fallback?.formattedAddress.orEmpty() }
-            val city = picked.city.ifBlank { fallback?.locality.orEmpty() }
+            val city = picked.city.ifBlank { fallback?.city.orEmpty() }.ifBlank { fallback?.locality.orEmpty() }
             val zip = picked.zip.filter(Char::isDigit).takeIf { it.length == AppConstants.ShopRegistration.ZIP_LENGTH }
+                ?: fallback?.pin?.takeIf { it.length == AppConstants.ShopRegistration.ZIP_LENGTH }
             _state.update {
                 it.copy(
                     pickingOnMap = false,
@@ -352,8 +355,9 @@ class ShopRegistrationViewModel(
                         lng = picked.lng,
                         address = address.ifBlank { it.draft.address },
                         city = city.ifBlank { it.draft.city },
-                        state = picked.state.ifBlank { it.draft.state },
+                        state = picked.state.ifBlank { fallback?.state.orEmpty() }.ifBlank { it.draft.state },
                         zip = zip ?: it.draft.zip,
+                        country = fallback?.country?.ifBlank { null } ?: it.draft.country,
                     ),
                 )
             }

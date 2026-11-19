@@ -419,6 +419,11 @@ fun MarketScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
+            if (state.sponsored.isNotEmpty()) {
+                item(key = "sponsored", contentType = "sponsored") {
+                    SponsoredShopRail(shops = state.sponsored, onOpenShop = onOpenShop)
+                }
+            }
             if (state.shops.isEmpty() && !state.loading) {
                 item(key = "empty", contentType = "empty") {
                     Text(

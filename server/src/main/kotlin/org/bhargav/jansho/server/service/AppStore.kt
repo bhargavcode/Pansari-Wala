@@ -483,6 +483,11 @@ class AppStore(
         require(body.minUserSearchRadiusKm in 1.0..MAX_MIN_USER_SEARCH_RADIUS_KM) {
             "Minimum search radius must be 1-${MAX_MIN_USER_SEARCH_RADIUS_KM.toInt()} km"
         }
+        money(body.sponsorMaxChargeInr, "Sponsor top charge")
+        money(body.sponsorStepDownInr, "Sponsor step down")
+        require(body.sponsorMinDays in 1..365 && body.sponsorMaxDays in body.sponsorMinDays..365) {
+            "Sponsor days must be 1-365 and the maximum must be at least the minimum"
+        }
         val current = platformSettingsCol.find(eq("_id", PLATFORM_SETTINGS_ID)).firstOrNull() ?: PlatformSettingsDoc()
         val doc = PlatformSettingsDoc(
             id = PLATFORM_SETTINGS_ID,
@@ -506,6 +511,10 @@ class AppStore(
             partnerRegistrationEnabled = body.partnerRegistrationEnabled,
             paymentMode = current.paymentMode,
             paymentWindowMinutes = current.paymentWindowMinutes,
+            sponsorMaxChargeInr = body.sponsorMaxChargeInr,
+            sponsorStepDownInr = body.sponsorStepDownInr,
+            sponsorMinDays = body.sponsorMinDays,
+            sponsorMaxDays = body.sponsorMaxDays,
             updatedAt = System.currentTimeMillis(),
         )
         platformSettingsCol.replaceOne(eq("_id", PLATFORM_SETTINGS_ID), doc, ReplaceOptions().upsert(true))
@@ -553,6 +562,10 @@ class AppStore(
         partnerRegistrationEnabled = partnerRegistrationEnabled,
         paymentMode = paymentMode,
         paymentWindowMinutes = paymentWindowMinutes.coerceIn(1, MAX_PAYMENT_WINDOW_MIN),
+        sponsorMaxChargeInr = sponsorMaxChargeInr,
+        sponsorStepDownInr = sponsorStepDownInr,
+        sponsorMinDays = sponsorMinDays,
+        sponsorMaxDays = sponsorMaxDays,
         cashfreeConfigured = cashfree.enabled,
         razorpayConfigured = config.paymentsEnabled,
         updatedAt = updatedAt,

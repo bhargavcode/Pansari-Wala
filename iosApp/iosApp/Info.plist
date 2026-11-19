@@ -6,6 +6,8 @@
 	<true/>
 	<key>JanshoProduct</key>
 	<string>USER</string>
+	<key>JanshoTrack</key>
+	<string>dev</string>
 	<key>GMSApiKey</key>
 	<string>AIzaSyCd8M0FflE0xOkx_Yy3LwHAHR6CyY0JpRI</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -38,7 +40,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app-1-272408187713-ios-fdeaa90a4ba3b91a79c7c0</string>
+				<string>app-1-562526054499-ios-cc73392ffd65a651c8f056</string>
 			</array>
 		</dict>
 		<dict>

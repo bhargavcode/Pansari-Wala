@@ -54,6 +54,19 @@ private const val ROLE_SHOP_REGISTRANT = ShopRegistrationService.ROLE
 
 fun main() {
     val config = ServerConfig.fromEnv()
+    println(
+        "Track: ${config.track} publicApi=${config.publicApiBaseUrl} " +
+            "mongoHost=${config.mongoHost} firebase=${config.firebaseProjectId}",
+    )
+    if (config.track == "prod" && config.devAuth) {
+        println("WARN: AUTH_DEV_MODE is enabled on production")
+    }
+    if (config.track == "prod" && config.razorpayKeyId.startsWith("rzp_test")) {
+        println("WARN: production is using Razorpay test keys. Update RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in the server env file.")
+    }
+    if (config.track == "prod" && !config.cashfreeEnv.equals("production", ignoreCase = true)) {
+        println("WARN: CASHFREE_ENV=${config.cashfreeEnv}. Set live Cashfree keys and CASHFREE_ENV=production in the server env file before charging customers.")
+    }
     val storage = AssetStorageFactory.create(config)
     val assetRefs = AssetRefs(storage, config.legacyAssetBaseUrls)
     println("Asset storage: ${storage.description}")
@@ -71,6 +84,7 @@ fun main() {
     store.onRepaymentWebhook = credit::onGatewayWebhook
     val registration = ShopRegistrationService(mongo, security, store, push, SmsGateway(config))
     val engagement = EngagementService(mongo, push)
+    val sponsor = org.bhargav.jansho.server.service.SponsorService(mongo, security)
 
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         // CORS first so preflight + error responses always include ACAO (web localhost → API).
@@ -173,7 +187,7 @@ fun main() {
             }
         }
         routing {
-            apiRoutes(config, store, push, support, credit, messages, engagement)
+            apiRoutes(config, store, push, support, credit, messages, engagement, sponsor)
             shopRegistrationRoutes(registration, store)
         }
         launch(Dispatchers.IO) {

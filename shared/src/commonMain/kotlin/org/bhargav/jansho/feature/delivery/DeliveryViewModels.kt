@@ -51,6 +51,9 @@ import org.bhargav.jansho.platform.toPhoneOtpSession
 import org.bhargav.jansho.platform.normalizeVehicleReg
 import org.bhargav.jansho.platform.searchPlaces
 import org.bhargav.jansho.platform.geocodeAddress
+import org.bhargav.jansho.platform.indianPostalLine
+import org.bhargav.jansho.platform.postalAddress
+import org.bhargav.jansho.platform.reverseGeocode
 import org.bhargav.jansho.platform.isLocationPermissionGranted
 import org.bhargav.jansho.notification.NotificationRouter
 import org.bhargav.jansho.notification.OrderUpdate
@@ -64,6 +67,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.bhargav.jansho.generated.resources.Res
 import org.bhargav.jansho.generated.resources.error_address_required
+import org.bhargav.jansho.generated.resources.error_location_address_not_found
 import org.bhargav.jansho.generated.resources.error_address_coordinates
 import org.bhargav.jansho.generated.resources.error_email_invalid
 import org.bhargav.jansho.generated.resources.error_otp_invalid
@@ -200,6 +204,10 @@ data class RegisterUiState(
     val predictions: List<org.bhargav.jansho.platform.PlacePrediction> = emptyList(),
     val address: String = "",
     val locality: String = "",
+    val city: String = "",
+    val stateName: String = "",
+    val pin: String = "",
+    val country: String = AppConstants.ShopRegistration.DEFAULT_COUNTRY,
     val lat: Double? = null,
     val lng: Double? = null,
     val phone: String = "",
@@ -238,6 +246,10 @@ class PartnerRegisterViewModel(
                 savedState[KEY_PLACE_QUERY] = s.placeQuery
                 savedState[KEY_ADDRESS] = s.address
                 savedState[KEY_LOCALITY] = s.locality
+                savedState[KEY_CITY] = s.city
+                savedState[KEY_STATE] = s.stateName
+                savedState[KEY_PIN] = s.pin
+                savedState[KEY_COUNTRY] = s.country
                 savedState[KEY_LAT] = s.lat
                 savedState[KEY_LNG] = s.lng
                 savedState[KEY_PHONE] = s.phone
@@ -256,6 +268,10 @@ class PartnerRegisterViewModel(
         placeQuery = savedState[KEY_PLACE_QUERY] ?: "",
         address = savedState[KEY_ADDRESS] ?: "",
         locality = savedState[KEY_LOCALITY] ?: "",
+        city = savedState[KEY_CITY] ?: "",
+        stateName = savedState[KEY_STATE] ?: "",
+        pin = savedState[KEY_PIN] ?: "",
+        country = savedState[KEY_COUNTRY] ?: AppConstants.ShopRegistration.DEFAULT_COUNTRY,
         lat = savedState[KEY_LAT],
         lng = savedState[KEY_LNG],
         phone = savedState[KEY_PHONE] ?: "",
@@ -272,6 +288,10 @@ class PartnerRegisterViewModel(
         const val KEY_PLACE_QUERY = "reg_place_query"
         const val KEY_ADDRESS = "reg_address"
         const val KEY_LOCALITY = "reg_locality"
+        const val KEY_CITY = "reg_city"
+        const val KEY_STATE = "reg_state"
+        const val KEY_PIN = "reg_pin"
+        const val KEY_COUNTRY = "reg_country"
         const val KEY_LAT = "reg_lat"
         const val KEY_LNG = "reg_lng"
         const val KEY_PHONE = "reg_phone"
@@ -297,6 +317,11 @@ class PartnerRegisterViewModel(
     fun setLocality(v: String) {
         _state.update { it.copy(locality = v, error = null, lat = null, lng = null) }
     }
+    fun setStateName(v: String) { _state.update { it.copy(stateName = v, error = null) } }
+    fun setPin(v: String) {
+        _state.update { it.copy(pin = v.filter(Char::isDigit).take(AppConstants.ShopRegistration.ZIP_LENGTH), error = null) }
+    }
+    fun setCountry(v: String) { _state.update { it.copy(country = v, error = null) } }
     fun setPhone(v: String) { _state.update { it.copy(phone = v, error = null) } }
     fun setVehicleReg(v: String) { _state.update { it.copy(vehicleReg = v, error = null) } }
     fun setOtp(v: String) { _state.update { it.copy(otp = sanitizeOtpInput(v), error = null) } }
@@ -327,8 +352,12 @@ class PartnerRegisterViewModel(
                     loading = false,
                     placeQuery = details.formattedAddress,
                     predictions = emptyList(),
-                    address = details.formattedAddress,
-                    locality = details.locality.ifBlank { it.locality },
+                    address = details.street.ifBlank { it.address },
+                    locality = details.locality.ifBlank { details.city }.ifBlank { it.locality },
+                    city = details.city.ifBlank { it.city },
+                    stateName = details.state.ifBlank { it.stateName },
+                    pin = details.pin.ifBlank { it.pin },
+                    country = details.country.ifBlank { it.country },
                     lat = details.lat,
                     lng = details.lng,
                 )
@@ -358,7 +387,25 @@ class PartnerRegisterViewModel(
             _state.update { it.copy(loading = true, error = null) }
             runCatching { location.currentOrDefault() }
                 .onSuccess { geo ->
-                    _state.update { it.copy(lat = geo.lat, lng = geo.lng, loading = false) }
+                    val details = reverseGeocode(geo.lat, geo.lng)
+                    _state.update {
+                        if (details == null) {
+                            it.copy(lat = geo.lat, lng = geo.lng, loading = false, error = UiText.res(Res.string.error_location_address_not_found))
+                        } else {
+                            it.copy(
+                                loading = false,
+                                placeQuery = details.postalAddress(),
+                                address = details.street.ifBlank { it.address },
+                                locality = details.locality.ifBlank { details.city }.ifBlank { it.locality },
+                                city = details.city.ifBlank { it.city },
+                                stateName = details.state.ifBlank { it.stateName },
+                                pin = details.pin.ifBlank { it.pin },
+                                country = details.country.ifBlank { it.country },
+                                lat = geo.lat,
+                                lng = geo.lng,
+                            )
+                        }
+                    }
                 }
                 .onFailure { err ->
                     val message = when (err) {
@@ -515,9 +562,14 @@ class PartnerRegisterViewModel(
                         PartnerRegisterRequest(
                             name = _state.value.name,
                             email = _state.value.email,
-                            address = listOf(_state.value.address, _state.value.locality)
-                                .filter { it.isNotBlank() }
-                                .joinToString(", "),
+                            address = indianPostalLine(
+                                _state.value.address,
+                                _state.value.locality,
+                                _state.value.city,
+                                _state.value.stateName,
+                                _state.value.pin,
+                                _state.value.country,
+                            ),
                             phone = digitsPhone(_state.value.phone),
                             vehicleReg = entered,
                             vehiclePhotoUrl = _state.value.vehiclePhoto,

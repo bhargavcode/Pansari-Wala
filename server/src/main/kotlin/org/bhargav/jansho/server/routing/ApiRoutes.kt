@@ -136,6 +136,7 @@ fun Route.apiRoutes(
     credit: org.bhargav.jansho.server.service.CreditService,
     messages: MessageCatalog,
     engagement: org.bhargav.jansho.server.service.EngagementService,
+    sponsor: org.bhargav.jansho.server.service.SponsorService,
 ) {
     get("/health") { call.respond(OkResponse(true)) }
     // Public: opened from WhatsApp / SMS by borrowers, so it redirects to the UPI intent instead of returning JSON.
@@ -341,6 +342,23 @@ fun Route.apiRoutes(
             val days = call.request.queryParameters["days"]?.toIntOrNull() ?: 7
             call.respond(engagement.admin(days))
         }
+        get("/admin/engagement/journey") {
+            call.requireRole("ADMIN")
+            val params = call.request.queryParameters
+            call.respond(
+                engagement.journey(
+                    params["days"]?.toIntOrNull() ?: 7,
+                    params["shopId"].orEmpty(),
+                    params["pincode"].orEmpty(),
+                    params["page"]?.toIntOrNull() ?: 0,
+                    params["size"]?.toIntOrNull() ?: 8,
+                ),
+            )
+        }
+        get("/admin/sponsors") {
+            call.requireRole("ADMIN")
+            call.respond(sponsor.adminSlots())
+        }
         post("/admin/engagement/settings") {
             call.requireRole("ADMIN")
             engagement.saveSettings(call.receive())
@@ -435,7 +453,20 @@ fun Route.apiRoutes(
             val query = call.parameters["query"].orEmpty()
             val categories = call.parameters["category"].orEmpty()
                 .split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
-            call.respond(store.nearbyShops(lat, lng, radius, query, categories))
+            val shops = store.nearbyShops(lat, lng, radius, query, categories)
+            val counts = if (call.payload().getClaim("role").asString() == "CUSTOMER") {
+                runCatching { sponsor.orderCounts(call.userId()) }.getOrDefault(emptyMap())
+            } else {
+                emptyMap()
+            }
+            call.respond(if (counts.isEmpty()) shops else shops.map { it.copy(pastOrderCount = counts[it.id] ?: 0) })
+        }
+        get("/shops/sponsored") {
+            val lat = call.parameters["lat"]?.toDoubleOrNull() ?: error("lat required")
+            val lng = call.parameters["lng"]?.toDoubleOrNull() ?: error("lng required")
+            val categories = call.parameters["category"].orEmpty()
+                .split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+            call.respond(withContext(Dispatchers.IO) { sponsor.sponsored(lat, lng, categories) })
         }
         get("/shops/{id}/catalog") {
             val shopId = call.parameters["id"]!!
@@ -461,6 +492,16 @@ fun Route.apiRoutes(
                     store.catalogSections(shopId, query, preview)
                 },
             )
+        }
+        get("/shops/{id}/alternatives") {
+            val lat = call.parameters["lat"]?.toDoubleOrNull() ?: error("lat required")
+            val lng = call.parameters["lng"]?.toDoubleOrNull() ?: error("lng required")
+            val query = call.parameters["query"].orEmpty()
+            call.respond(withContext(Dispatchers.IO) { sponsor.alternatives(call.parameters["id"]!!, query, lat, lng) })
+        }
+        post("/shops/{id}/cart-match") {
+            val body = call.receive<org.bhargav.jansho.server.dto.CartMatchRequest>()
+            call.respond(withContext(Dispatchers.IO) { sponsor.matchCart(call.parameters["id"]!!, body.lines) })
         }
         get("/shops/{id}/products") {
             val shopId = call.parameters["id"]!!
@@ -691,6 +732,18 @@ fun Route.apiRoutes(
             call.requireShopId()
             withContext(Dispatchers.IO) { store.deleteStaff(call.userId(), call.parameters["id"]!!) }
             call.respond(OkResponse())
+        }
+        get("/shop/sponsor") {
+            val shopId = call.requireShopId()
+            call.respond(sponsor.current(shopId))
+        }
+        post("/shop/sponsor/checkout") {
+            val shopId = call.requireShopId()
+            call.respond(sponsor.checkout(shopId, call.receive()))
+        }
+        post("/shop/sponsor/confirm") {
+            val shopId = call.requireShopId()
+            call.respond(sponsor.confirm(shopId, call.receive()))
         }
         get("/shop/offers") {
             call.requireShopId()
