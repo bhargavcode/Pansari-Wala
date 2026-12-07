@@ -43,6 +43,9 @@ private val ACTIONS = setOf(
     "home", "cart", "orders", "checkout", "shop", "offers", "onboard",
     "reports", "inventory", "online", "earnings", "credit",
 )
+private val AUDIENCES = setOf(
+    "ALL", "OPEN_CART", "TOP_PRODUCT", "RECENT_ORDER", "INACTIVE", "SHOP_VISIT", "ONBOARDING",
+)
 private const val SETTINGS_ID = "default"
 private const val MAX_TITLE = 80
 private const val MAX_BODY = 280
@@ -255,7 +258,7 @@ class EngagementService(
         val title = body.title.trim().take(MAX_TITLE)
         val text = body.body.trim().take(MAX_BODY)
         require(title.isNotBlank() && text.isNotBlank()) { "Title and message are required" }
-        val audience = if (body.audience == "TOP_PRODUCT") "TOP_PRODUCT" else "ALL"
+        val audience = body.audience.takeIf { it in AUDIENCES } ?: "ALL"
         if (audience == "TOP_PRODUCT") require(body.productName.isNotBlank()) { "Product name is required" }
         val now = System.currentTimeMillis()
         val doc = CampaignDoc(
@@ -510,7 +513,7 @@ class EngagementService(
     }
 
     private fun deliver(doc: CampaignDoc): Int {
-        val ids = if (doc.audience == "TOP_PRODUCT") buyersOf(doc.productName) else null
+        val ids = audienceIds(doc)
         if (ids != null && ids.isEmpty()) {
             campaigns.updateOne(eq("_id", doc.id), combine(set("status", "SENT"), set("sentCount", 0)))
             return 0
@@ -536,6 +539,25 @@ class EngagementService(
         }
         campaigns.updateOne(eq("_id", doc.id), combine(set("status", "SENT"), set("sentCount", sent)))
         return sent
+    }
+
+    /** Null means every customer device. An empty list means nobody matched. */
+    private fun audienceIds(doc: CampaignDoc): List<String>? {
+        val now = System.currentTimeMillis()
+        val week = now - 7L * 86_400_000L
+        val twoWeeks = now - 14L * 86_400_000L
+        return when (doc.audience) {
+            "OPEN_CART" -> carts.find(eq("open", true)).limit(2_000).toList().map { it.userId }
+            "TOP_PRODUCT" -> buyersOf(doc.productName)
+            "RECENT_ORDER" -> orders.find(and(ne("customerId", null), gte("createdAt", twoWeeks)))
+                .sort(Sorts.descending("createdAt")).limit(3_000).toList()
+                .mapNotNull { it.customerId }.distinct()
+            "INACTIVE" -> presence.find(and(eq("app", "USER"), lt("at", week))).limit(2_000).toList().map { it.userId }
+            "SHOP_VISIT" -> journey.find(and(eq("screen", "shop"), gte("at", week))).limit(3_000).toList()
+                .map { it.userId }.distinct()
+            "ONBOARDING" -> onboarding.find(eq("completed", false)).limit(2_000).toList().mapNotNull { it.principalId }
+            else -> null
+        }
     }
 
     /** Customers whose most-bought item name contains [query], from the latest orders only. */

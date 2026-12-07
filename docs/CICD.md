@@ -17,8 +17,9 @@ server_enabled = true
 
 ## Trigger
 
-- Push / merge to **`main`** (also accepts `master`)
-- Manual **workflow_dispatch** (optional: deploy server, try iOS placeholder)
+- Push to **`dev`** → build the server JAR and deploy it to `https://dev.api.jansho.com` (GitHub Environment `development`)
+- Push to **`master`** or **`main`** → Android, web, and server; server JAR deploys to `https://api.jansho.com` (GitHub Environment `production`)
+- Manual **workflow_dispatch** (optional: deploy server to dev, deploy the same JAR to prod, try iOS placeholder)
 
 ## What runs today
 
@@ -35,12 +36,11 @@ Release `lintVital` is skipped on CI (`CI` env var) to keep runs ≲5 min; run l
 
 | Setting | Value |
 |---|---|
-| EC2 host | `13.205.224.12` (Elastic IP, dev and prod on this box) |
-| EC2 user | `ec2-user` |
-| Deploy path | `/opt/pansari` (prod), `/opt/pansari-dev` (dev) |
-| Service | `pansari-server` on 8080, `jansho-dev-server` on 8081 |
-| API (dev) | `https://dev.api.jansho.com` → port 8081, existing Mongo, Firebase `jansho-dev` |
-| API (prod) | `https://api.jansho.com` → port 8080, user `janshomaster_db_user` on `jansho.ek6od3a`, Firebase `jansho` |
+| EC2 user | `ec2-user` on both new instances |
+| Deploy path | `/opt/pansari` on each instance |
+| Service | `pansari-server` on port 8080 (nginx proxies 443) |
+| API (dev) | `https://dev.api.jansho.com` — `APP_ENV=dev`, Atlas host `pansariwala.nl9gm4j`, Firebase `jansho-dev` |
+| API (prod) | `https://api.jansho.com` — `APP_ENV=prod`, user `janshomaster_db_user` on `jansho.ek6od3a`, Firebase prod project |
 | Web (marketing + admin) | `https://jansho.com` |
 
 Bootstrap on the instance (Amazon Linux):
@@ -135,7 +135,14 @@ EC2_HOST=... EC2_USER=... EC2_SSH_KEY_PATH=~/.ssh/key.pem \
   EC2_DEPLOY_PATH=/opt/jansho ./scripts/deploy-server.sh
 ```
 
-Production server deploy is manual: Actions → CI/CD → Run workflow → check **deploy_prod**. That job reads only the `production` environment secrets `PROD_EC2_HOST`, `PROD_EC2_USER`, `PROD_EC2_SSH_KEY`, `PROD_EC2_DEPLOY_PATH`. A private `172.31.*` address is rejected. Payment keys for that box live in its `/opt/pansari/env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_ENV`).
+Server deploy is automatic by branch. Secrets live on GitHub Environments, not as shared repo secrets.
+
+| Environment | When | Secrets |
+|---|---|---|
+| `development` | push to `dev`, or manual **deploy_server** | `DEV_EC2_HOST`, `DEV_EC2_USER`, `DEV_EC2_SSH_KEY`, `DEV_EC2_DEPLOY_PATH`, optional `DEV_EC2_SERVICE_NAME` |
+| `production` | push to `master`/`main`, or manual **deploy_prod** | `PROD_EC2_HOST`, `PROD_EC2_USER`, `PROD_EC2_SSH_KEY`, `PROD_EC2_DEPLOY_PATH`, optional `PROD_EC2_SERVICE_NAME` |
+
+Use each instance’s **public Elastic IP**. A private `172.31.*` address is rejected. Mongo, JWT, and Firebase stay in that box’s `/opt/pansari/env`. `APP_ENV=prod` refuses the dev Atlas host, and `APP_ENV=dev` refuses `jansho.ek6od3a`.
 
 ## iOS (later)
 

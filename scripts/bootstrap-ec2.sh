@@ -4,8 +4,8 @@
 set -euo pipefail
 
 DEPLOY_USER="${1:-${SUDO_USER:-ubuntu}}"
-DEPLOY_PATH="${DEPLOY_PATH:-/opt/pansari}"
-SERVICE_NAME="${SERVICE_NAME:-pansari-server}"
+DEPLOY_PATH="${DEPLOY_PATH:-/opt/jansho-dev}"
+SERVICE_NAME="${SERVICE_NAME:-jansho-dev-server}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "Deploy user: $DEPLOY_USER"

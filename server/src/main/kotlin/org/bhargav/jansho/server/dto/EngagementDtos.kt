@@ -46,7 +46,7 @@ data class CampaignDto(
     val title: String,
     val body: String,
     val imageUrl: String = "",
-    /** ALL or TOP_PRODUCT. */
+    /** ALL, OPEN_CART, TOP_PRODUCT, RECENT_ORDER, INACTIVE, SHOP_VISIT, or ONBOARDING. */
     val audience: String = "ALL",
     val productName: String = "",
     val action: String = "home",

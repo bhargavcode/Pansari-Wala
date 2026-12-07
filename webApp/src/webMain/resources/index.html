@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <base href="/">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Jansho — Apka apna market</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link type="text/css" rel="stylesheet" href="styles.css">
@@ -17,6 +17,68 @@
                               repeatCount="indefinite"/>
         </circle>
     </svg>
+    <script>
+        // Compose keeps its real input behind the canvas, and the width/height
+        // rules are invalid, so mobile browsers never open the keyboard.
+        // The input lives in an open shadow root, which page CSS cannot reach.
+        (function () {
+            var fieldCss = "input,textarea{" +
+                "z-index:1!important;" +
+                "-webkit-user-select:text!important;" +
+                "user-select:text!important;" +
+                "width:calc(max(var(--compose-internal-web-backing-input-width,0),1)*1px)!important;" +
+                "height:calc(max(var(--compose-internal-web-backing-input-height,0),1)*1px)!important;" +
+                "}";
+
+            function patchShadow(root) {
+                if (!root || root.__janshoKeyboard) return;
+                root.__janshoKeyboard = true;
+                var style = document.createElement("style");
+                style.textContent = fieldCss;
+                root.insertBefore(style, root.firstChild);
+            }
+
+            function scan(node) {
+                if (!node || !node.querySelectorAll) return;
+                if (node.shadowRoot) patchShadow(node.shadowRoot);
+                var all = node.querySelectorAll("*");
+                for (var i = 0; i < all.length; i++) {
+                    if (all[i].shadowRoot) patchShadow(all[i].shadowRoot);
+                }
+            }
+
+            new MutationObserver(function () { scan(document.body); })
+                .observe(document.documentElement, {childList: true, subtree: true});
+
+            function focusFieldUnderTap(event) {
+                if (event.pointerType && event.pointerType !== "touch") return;
+                var point = event.changedTouches && event.changedTouches.length
+                    ? event.changedTouches[0]
+                    : event;
+                var path = event.composedPath ? event.composedPath() : [];
+                var root = null;
+                for (var i = 0; i < path.length; i++) {
+                    if (path[i] && path[i].shadowRoot) root = path[i].shadowRoot;
+                }
+                if (!root) return;
+                var fields = root.querySelectorAll("input,textarea");
+                var x = point.clientX;
+                var y = point.clientY;
+                var slop = 24;
+                for (var j = 0; j < fields.length; j++) {
+                    var rect = fields[j].getBoundingClientRect();
+                    if (x >= rect.left - slop && x <= rect.right + slop &&
+                        y >= rect.top - slop && y <= rect.bottom + slop) {
+                        fields[j].focus({preventScroll: true});
+                        return;
+                    }
+                }
+            }
+
+            document.addEventListener("pointerup", focusFieldUnderTap, true);
+            document.addEventListener("touchend", focusFieldUnderTap, true);
+        })();
+    </script>
     <script type="application/javascript" src="webApp.js"></script>
 </body>
 </html>

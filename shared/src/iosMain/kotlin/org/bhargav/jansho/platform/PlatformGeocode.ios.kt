@@ -2,6 +2,7 @@ package org.bhargav.jansho.platform
 
 import kotlin.coroutines.resume
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.CoreLocation.CLGeocoder
 import platform.CoreLocation.CLLocation
@@ -13,9 +14,9 @@ actual fun googleApiHeaders(): Map<String, String> = emptyMap()
 actual suspend fun platformReverseGeocode(lat: Double, lng: Double): PlaceDetails? {
     val geocoder = CLGeocoder()
     val location = CLLocation(latitude = lat, longitude = lng)
-    val mark = suspendCancellableCoroutine<CLPlacemark?> { cont ->
+    val mark = suspendCancellableCoroutine { cont: CancellableContinuation<CLPlacemark?> ->
         geocoder.reverseGeocodeLocation(location) { marks, _ ->
-            val first = (marks?.firstOrNull() as? CLPlacemark)
+            val first = marks?.firstOrNull() as? CLPlacemark
             if (cont.isActive) cont.resume(first)
         }
         cont.invokeOnCancellation { geocoder.cancelGeocode() }

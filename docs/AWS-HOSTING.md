@@ -1,24 +1,18 @@
 # AWS hosting — jansho.com
 
-Production layout on a **single EC2** instance:
+Two EC2 instances in the new account (region `ap-south-1`). Each API listens on localhost `8080`; nginx terminates TLS.
 
-| Host | Purpose |
-|---|---|
-| `https://jansho.com` | Marketing SPA + `/app` user web + `/master` admin |
-| `https://api.jansho.com` | Prod API (port 8080) + WebSockets |
-| `https://dev.api.jansho.com` | Dev API (port 8081) + WebSockets |
+| Host | Instance | Branch | Database |
+|---|---|---|---|
+| `https://dev.api.jansho.com` | dev Elastic IP | `dev` | existing Atlas `pansariwala.nl9gm4j.mongodb.net` |
+| `https://api.jansho.com` | prod Elastic IP | `master` / `main` | Atlas `jansho.ek6od3a.mongodb.net` (`janshomaster_db_user`) |
+| `https://jansho.com` | prod instance (static web) | `master` / `main` | — |
 
 ```text
-Internet
-   │
-   ▼
-DNS (Hostinger parking NS) → A records → Elastic IP 13.205.224.12
-   │
-   ▼
-EC2 + nginx (443)
-   ├── jansho.com     → /var/www/jansho (static JS SPA)
-   ├── api.jansho.com → proxy → localhost:8080 (prod)
-   └── dev.api.jansho.com → proxy → localhost:8081 (dev)
+DNS (Hostinger parking NS)
+   ├── dev.api  A  →  DEV Elastic IP   →  nginx → localhost:8080  (APP_ENV=dev)
+   ├── api      A  →  PROD Elastic IP  →  nginx → localhost:8080  (APP_ENV=prod)
+   └── @ / www  A  →  PROD Elastic IP  →  /var/www/jansho
 ```
 
 ## DNS (keep current nameservers)
@@ -32,12 +26,12 @@ In the Hostinger (or registrar) DNS panel, create:
 
 | Record | Type | Value |
 |---|---|---|
-| `@` / `jansho.com` | A | `13.205.224.12` |
-| `www` | A | `13.205.224.12` |
-| `api` | A | `13.205.224.12` |
-| `dev.api` | A | `13.205.224.12` |
+| `@` / `jansho.com` | A | prod Elastic IP |
+| `www` | A | prod Elastic IP |
+| `api` | A | prod Elastic IP |
+| `dev.api` | A | dev Elastic IP |
 
-Elastic IP **`13.205.224.12`** stays attached to this instance. `pansariwala.shop` is no longer an API host.
+Allocate a new Elastic IP per instance in the new account and attach it before creating these records. The previous account IP `13.205.224.12` is not used.
 
 ## EC2 security group
 

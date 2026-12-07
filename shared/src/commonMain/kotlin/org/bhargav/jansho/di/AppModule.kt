@@ -83,6 +83,7 @@ import org.bhargav.jansho.printing.PosPrintService
 import org.bhargav.jansho.printing.SessionPrinterSettingsStore
 import org.bhargav.jansho.notification.DedupingNotificationGateway
 import org.bhargav.jansho.notification.NotificationGateway
+import org.bhargav.jansho.notification.WeatherAdvisor
 import org.bhargav.jansho.notification.PartnerOfferSocket
 import org.bhargav.jansho.notification.PushMessageHandler
 import org.bhargav.jansho.notification.PushRegistrar
@@ -120,6 +121,7 @@ val appModule = module {
     single<ShopRepository> { SyncingShopRepository(createShopRepository(), get()) }
     singleOf(::OfflineOrderSync)
     single { AppPreferences(get()) }
+    singleOf(::WeatherAdvisor)
     single { CartStore(get()) }
     single<PrinterSettingsStore> { SessionPrinterSettingsStore(get()) }
     singleOf(::PosPrintService)

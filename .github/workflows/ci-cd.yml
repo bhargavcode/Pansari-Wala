@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
   workflow_dispatch:
     inputs:
       deploy_server:
@@ -63,7 +63,13 @@ jobs:
   android:
     name: Android ${{ matrix.flavor }} (debug + release)
     needs: flags
-    if: needs.flags.outputs.android_enabled == 'true'
+    if: |
+      needs.flags.outputs.android_enabled == 'true' &&
+      (
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/master' ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -176,7 +182,13 @@ jobs:
   web:
     name: Web (JS distribution)
     needs: flags
-    if: needs.flags.outputs.web_enabled == 'true'
+    if: |
+      needs.flags.outputs.web_enabled == 'true' &&
+      (
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/master' ||
+        github.event_name == 'workflow_dispatch'
+      )
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -272,45 +284,51 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Check EC2 secrets
-        id: ec2
-        if: |
-          (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
-          (github.event_name == 'workflow_dispatch' && inputs.deploy_server)
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
-        run: |
-          if [ -z "$EC2_HOST" ] || [ -z "$EC2_USER" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$EC2_DEPLOY_PATH" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "EC2 secrets missing — skipping deploy (see docs/CICD.md)"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+  server-dev:
+    name: Deploy server to dev
+    needs: [flags, server]
+    if: |
+      needs.flags.outputs.server_enabled == 'true' &&
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
+        (github.event_name == 'workflow_dispatch' && inputs.deploy_server)
+      )
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Deploy JAR to EC2
-        if: steps.ec2.outputs.skip == 'false'
+      - name: Download server JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: jansho-server-jar-${{ github.run_id }}
+          path: server/build/libs
+
+      - name: Deploy JAR to dev EC2
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
-          EC2_SERVICE_NAME: ${{ secrets.EC2_SERVICE_NAME }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.DEV_EC2_HOST }}
+          EC2_USER: ${{ secrets.DEV_EC2_USER }}
+          EC2_DEPLOY_PATH: ${{ secrets.DEV_EC2_DEPLOY_PATH }}
+          EC2_SERVICE_NAME: ${{ secrets.DEV_EC2_SERVICE_NAME }}
+          EC2_SSH_KEY: ${{ secrets.DEV_EC2_SSH_KEY }}
           CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
           CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
           PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL }}
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
-          EC2_USER="$(printf '%s' "$EC2_USER" | tr -d '\r\n' | xargs)"
+          EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$EC2_DEPLOY_PATH" ]; then
+            echo "::error::Set DEV_EC2_HOST, DEV_EC2_SSH_KEY, and DEV_EC2_DEPLOY_PATH on the development GitHub Environment."
+            exit 1
+          fi
           KEY_PATH="${RUNNER_TEMP}/ec2_key.pem"
           printf '%s\n' "$EC2_SSH_KEY" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
           export EC2_HOST EC2_USER
           export EC2_SSH_KEY_PATH="$KEY_PATH"
           export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
+          export PUBLIC_API_BASE_URL="${PUBLIC_API_BASE_URL:-https://dev.api.jansho.com}"
           chmod +x scripts/deploy-server.sh
           ./scripts/deploy-server.sh
 
@@ -319,8 +337,10 @@ jobs:
     needs: [flags, server]
     if: |
       needs.flags.outputs.server_enabled == 'true' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.deploy_prod
+      (
+        (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.deploy_prod)
+      )
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -368,7 +388,7 @@ jobs:
 
   prune-artifacts:
     name: Prune artifacts (keep latest 5 per type)
-    needs: [flags, android, web, server]
+    needs: [flags, android, web, server, server-dev, server-prod]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     steps:

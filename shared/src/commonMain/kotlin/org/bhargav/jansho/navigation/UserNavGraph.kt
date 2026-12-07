@@ -55,6 +55,8 @@ import org.bhargav.jansho.feature.user.PhoneOtpScreen
 import org.bhargav.jansho.feature.user.CartLimitSnackbar
 import org.bhargav.jansho.feature.user.ProfileNameScreen
 import org.bhargav.jansho.feature.user.ProfileSetupScreen
+import org.bhargav.jansho.notification.WeatherAdvisor
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.bhargav.jansho.feature.user.ShopCatalogScreen
 import org.bhargav.jansho.feature.user.ShopOffersScreen
@@ -183,6 +185,10 @@ fun UserNavGraph() {
         currentRoute !is UserRoute.SelectLanguage &&
         currentRoute !is UserRoute.PhoneAuth && currentRoute !is UserRoute.PhoneOtp &&
         currentRoute !is UserRoute.ProfileSetup && currentRoute !is UserRoute.ProfileAddress
+    val weather = koinInject<WeatherAdvisor>()
+    LaunchedEffect(signedIn) {
+        if (signedIn) runCatching { weather.maybeNotify() }
+    }
     LaunchedEffect(pendingOpen, signedIn) {
         val request = pendingOpen ?: return@LaunchedEffect
         if (!signedIn) return@LaunchedEffect

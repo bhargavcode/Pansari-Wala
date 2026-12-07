@@ -9,12 +9,14 @@ fun shopRef(action: String, shopId: String?): String =
     if (shopId.isNullOrBlank()) action else "$action|$shopId"
 
 fun isEngageNotification(type: String): Boolean =
-    type == Notification.TYPE_CART || type == Notification.TYPE_ONBOARD || type == Notification.TYPE_ENGAGE
+    type == Notification.TYPE_CART || type == Notification.TYPE_ONBOARD ||
+        type == Notification.TYPE_ENGAGE || type == Notification.TYPE_WEATHER
 
 fun userEngageRoute(type: String, ref: String?): UserRoute? = when (type) {
     Notification.TYPE_CART -> ref?.takeIf { it.isNotBlank() }?.let { UserRoute.Cart(it) } ?: UserRoute.Shell
     Notification.TYPE_ONBOARD -> UserRoute.ProfileSetup
     Notification.TYPE_ENGAGE -> userAction(ref)
+    Notification.TYPE_WEATHER -> userAction(ref)
     else -> null
 }
 

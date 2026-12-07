@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -53,7 +57,13 @@ import org.bhargav.jansho.generated.resources.sponsor_price
 import org.bhargav.jansho.generated.resources.engage_apply
 import org.bhargav.jansho.generated.resources.engage_analytics
 import org.bhargav.jansho.generated.resources.engage_audience_all
+import org.bhargav.jansho.generated.resources.engage_audience_cart
+import org.bhargav.jansho.generated.resources.engage_audience_inactive
+import org.bhargav.jansho.generated.resources.engage_audience_label
+import org.bhargav.jansho.generated.resources.engage_audience_onboard
 import org.bhargav.jansho.generated.resources.engage_audience_product
+import org.bhargav.jansho.generated.resources.engage_audience_recent
+import org.bhargav.jansho.generated.resources.engage_audience_shop
 import org.bhargav.jansho.generated.resources.engage_campaign_hint
 import org.bhargav.jansho.generated.resources.engage_campaigns
 import org.bhargav.jansho.generated.resources.engage_disable
@@ -90,6 +100,16 @@ import org.bhargav.jansho.generated.resources.engage_top_exit
 import org.bhargav.jansho.generated.resources.master_engage_title
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
+
+private val AUDIENCES = listOf(
+    "ALL" to Res.string.engage_audience_all,
+    "OPEN_CART" to Res.string.engage_audience_cart,
+    "TOP_PRODUCT" to Res.string.engage_audience_product,
+    "RECENT_ORDER" to Res.string.engage_audience_recent,
+    "INACTIVE" to Res.string.engage_audience_inactive,
+    "SHOP_VISIT" to Res.string.engage_audience_shop,
+    "ONBOARDING" to Res.string.engage_audience_onboard,
+)
 
 private val ACTIONS = listOf(
     "home", "cart", "orders", "checkout", "shop", "offers", "onboard",
@@ -205,10 +225,7 @@ private fun CampaignCard(token: String, existing: List<CampaignDto>, onStatus: (
         OutlinedTextField(title, { title = it }, label = { Text(stringResource(Res.string.engage_title_field)) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(body, { body = it }, label = { Text(stringResource(Res.string.engage_message)) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(image, { image = it }, label = { Text(stringResource(Res.string.engage_image)) }, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = audience == "ALL", onClick = { audience = "ALL" }, label = { Text(stringResource(Res.string.engage_audience_all)) })
-            FilterChip(selected = audience == "TOP_PRODUCT", onClick = { audience = "TOP_PRODUCT" }, label = { Text(stringResource(Res.string.engage_audience_product)) })
-        }
+        AudienceMenu(audience) { audience = it }
         if (audience == "TOP_PRODUCT") {
             OutlinedTextField(product, { product = it }, label = { Text(stringResource(Res.string.engage_product_name)) }, modifier = Modifier.fillMaxWidth())
         }
@@ -460,6 +477,24 @@ private fun PieChart(slices: List<Pair<String, Float>>, color: Color) {
         }
     }
     slices.take(6).forEach { (name, value) -> Text("$name · ${value.toInt()}") }
+}
+
+@Composable
+private fun AudienceMenu(selected: String, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = AUDIENCES.firstOrNull { it.first == selected }?.second ?: Res.string.engage_audience_all
+    Text(stringResource(Res.string.engage_audience_label))
+    Box {
+        OutlinedButton(onClick = { open = true }) { Text(stringResource(label)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AUDIENCES.forEach { (id, text) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(text)) },
+                    onClick = { onSelect(id); open = false },
+                )
+            }
+        }
+    }
 }
 
 @Composable

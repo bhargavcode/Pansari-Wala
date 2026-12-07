@@ -19,6 +19,8 @@ import org.bhargav.jansho.api.PlaceOrderRequest
 import org.bhargav.jansho.api.QuoteDto
 import org.bhargav.jansho.api.VerifyPaymentRequest
 import org.bhargav.jansho.data.local.AppPreferences
+import org.bhargav.jansho.data.local.SessionStore
+import org.bhargav.jansho.notification.WeatherAdvisor
 import org.bhargav.jansho.api.rethrowIfStructuredCancellation
 import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.domain.model.CatalogSection
@@ -76,6 +78,7 @@ class ShopCatalogViewModel(
     private val api: JanshoApi,
     private val cart: CartStore,
     private val location: org.bhargav.jansho.platform.DeviceLocation,
+    private val session: SessionStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow<CatalogUiState>(AsyncUiState.Idle)
     val state: StateFlow<CatalogUiState> = _state.asStateFlow()
@@ -130,6 +133,8 @@ class ShopCatalogViewModel(
                 }
             }.onSuccess { data ->
                 _state.value = AsyncUiState.Success(data)
+                val products = data.sections.flatMap { it.preview }
+                viewModelScope.launch { WeatherAdvisor.remember(session, data.shop, products) }
                 if (data.showRatingsSheet) loadRatings(force = true)
                 if (data.isSearchActive) setProductQuery(data.productQuery)
             }.onFailure { err ->

@@ -355,6 +355,18 @@ object AppConstants {
         const val SUPPLIER_BOOK_PREFIX: String = "pref_supplier_book_"
         /** Unsaved add/edit product form (JSON [ProductFormDraft]); one draft per device. */
         const val PRODUCT_FORM_DRAFT: String = "pref_product_form_draft"
+        const val WEATHER_CACHE: String = "pref_weather_cache"
+        const val WEATHER_CHECKED_AT: String = "pref_weather_checked_at"
+        const val WEATHER_NOTIFIED: String = "pref_weather_notified"
+    }
+
+    object Weather {
+        const val CHECK_INTERVAL_MS: Long = 6L * 60L * 60L * 1000L
+        const val FETCH_TIMEOUT_MS: Long = 8_000L
+        const val COLD_C: Double = 12.0
+        const val HOT_C: Double = 38.0
+        const val CACHE_LIMIT: Int = 8
+        const val NAME_LIMIT: Int = 3
     }
 
     object OrderLine {
@@ -413,6 +425,8 @@ object AppConstants {
         const val TYPE_LOW_STOCK: String = "low_stock"
         /** Minimum gap between automatic restock requests for the same product. */
         const val SUPPLY_AUTO_COOLDOWN_MS: Long = MILLIS_PER_DAY
+        /** Local weather nudge. [ShopNotification.orderId] is `shop|shopId` or `home`. */
+        const val TYPE_WEATHER: String = "weather"
         /** iOS local notification userInfo keys, read back when the user taps the alert. */
         const val USER_INFO_TYPE: String = "notificationType"
         const val USER_INFO_ORDER_ID: String = "orderId"
