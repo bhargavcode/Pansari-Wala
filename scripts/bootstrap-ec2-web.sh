@@ -4,11 +4,24 @@
 # Example: sudo bash scripts/bootstrap-ec2-web.sh jansho.com ec2-user /var/www/jansho
 set -euo pipefail
 
+if [[ "$(uname -s)" != "Linux" ]]; then
+  echo "Run this on the EC2 instance, not on $(uname -s)." >&2
+  echo "Prod: ssh -i YOUR_KEY.pem ec2-user@13.205.224.12" >&2
+  echo "Dev:  ssh -i YOUR_KEY.pem ec2-user@13.206.33.247" >&2
+  exit 1
+fi
+
 DOMAIN="${1:-jansho.com}"
 DEPLOY_USER="${2:-${SUDO_USER:-ec2-user}}"
 WEB_ROOT="${3:-/var/www/jansho}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NGINX_TEMPLATE="$SCRIPT_DIR/nginx-jansho.conf"
+if [[ "$DOMAIN" == "dev" ]]; then
+  NGINX_TEMPLATE="$SCRIPT_DIR/nginx-jansho-dev.conf"
+  DEV_API_ONLY=1
+else
+  NGINX_TEMPLATE="$SCRIPT_DIR/nginx-jansho.conf"
+  DEV_API_ONLY=0
+fi
 
 echo "Domain: $DOMAIN"
 echo "Deploy user: $DEPLOY_USER"
@@ -19,20 +32,33 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-# Amazon Linux 2023 / AL2
+if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
+  echo "User ${DEPLOY_USER} does not exist on this machine. On Amazon Linux the SSH user is ec2-user." >&2
+  exit 1
+fi
+
+# Amazon Linux 2023 / AL2. Ubuntu uses apt-get.
 if command -v dnf >/dev/null 2>&1; then
   dnf install -y nginx certbot python3-certbot-nginx rsync
 elif command -v yum >/dev/null 2>&1; then
   yum install -y nginx certbot python3-certbot-nginx rsync
+elif command -v apt-get >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y nginx certbot python3-certbot-nginx rsync
 else
-  apt-get update && apt-get install -y nginx certbot python3-certbot-nginx rsync
+  echo "No dnf, yum, or apt-get on this machine. Run this script on the EC2 instance." >&2
+  exit 1
 fi
 
 mkdir -p "$WEB_ROOT" /var/www/certbot
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$WEB_ROOT"
 
-sed -e "s/DOMAIN/${DOMAIN}/g" -e "s|WEB_ROOT|${WEB_ROOT}|g" "$NGINX_TEMPLATE" \
-  > "/etc/nginx/conf.d/jansho.conf"
+if [[ "$DEV_API_ONLY" == "1" ]]; then
+  cp "$NGINX_TEMPLATE" /etc/nginx/conf.d/jansho-dev.conf
+else
+  sed -e "s/DOMAIN/${DOMAIN}/g" -e "s|WEB_ROOT|${WEB_ROOT}|g" "$NGINX_TEMPLATE" \
+    > "/etc/nginx/conf.d/jansho.conf"
+fi
 
 # Placeholder page until first CI web deploy
 cat > "${WEB_ROOT}/index.html" <<EOF
@@ -52,15 +78,18 @@ systemctl enable nginx
 systemctl start nginx
 
 echo ""
-echo "=== Route 53 (do this in AWS console) ==="
-echo "  A  ${DOMAIN}      -> EC2 Elastic IP"
-echo "  A  www.${DOMAIN}  -> same IP"
-echo "  A  api.${DOMAIN}  -> same IP"
+echo "Security group: allow 80 and 443 from 0.0.0.0/0"
 echo ""
-echo "Security group: allow 80, 443 from 0.0.0.0/0"
-echo ""
-echo "After DNS propagates, obtain TLS cert:"
-echo "  sudo certbot --nginx -d ${DOMAIN} -d www.${DOMAIN} -d api.${DOMAIN}"
-echo ""
-echo "Set server env API URL to https://api.${DOMAIN} and redeploy mobile apps."
+if [[ "$DEV_API_ONLY" == "1" ]]; then
+  echo "DNS:  A  dev.api.jansho.com  ->  this instance Elastic IP (13.206.33.247)"
+  echo "After DNS propagates:"
+  echo "  sudo certbot --nginx -d dev.api.jansho.com"
+else
+  echo "DNS on jansho.com (prod instance 13.205.224.12):"
+  echo "  A  @    -> 13.205.224.12"
+  echo "  A  www  -> 13.205.224.12   (or CNAME www -> jansho.com)"
+  echo "  A  api  -> 13.205.224.12"
+  echo "After DNS propagates:"
+  echo "  sudo certbot --nginx -d ${DOMAIN} -d www.${DOMAIN} -d api.${DOMAIN}"
+fi
 echo "Bootstrap web complete."

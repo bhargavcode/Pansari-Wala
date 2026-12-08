@@ -9,9 +9,9 @@ set -euo pipefail
 : "${EC2_SSH_KEY_PATH:?EC2_SSH_KEY_PATH is required}"
 : "${EC2_DEPLOY_PATH:?EC2_DEPLOY_PATH is required}"
 
-EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
-JAR_PATH="${JAR_PATH:-server/build/libs/pansari-server-all.jar}"
-REMOTE_JAR="${EC2_DEPLOY_PATH%/}/pansari-server-all.jar"
+EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-jansho-server}"
+JAR_PATH="${JAR_PATH:-server/build/libs/jansho-server-all.jar}"
+REMOTE_JAR="${EC2_DEPLOY_PATH%/}/jansho-server-all.jar"
 KNOWN_HOSTS="${RUNNER_TEMP:-/tmp}/ec2_known_hosts"
 SSH_OPTS=(
   -i "$EC2_SSH_KEY_PATH"
@@ -60,8 +60,11 @@ fi
 
 echo "Uploading $JAR_PATH -> ${EC2_USER}@${EC2_HOST}:${REMOTE_JAR}"
 scp "${SSH_OPTS[@]}" "$JAR_PATH" "${EC2_USER}@${EC2_HOST}:${REMOTE_JAR}.tmp"
-ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \
-  "mv '${REMOTE_JAR}.tmp' '${REMOTE_JAR}' && sudo systemctl restart '${EC2_SERVICE_NAME}'"
+if ! ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \
+  "mv '${REMOTE_JAR}.tmp' '${REMOTE_JAR}' && sudo systemctl restart '${EC2_SERVICE_NAME}'"; then
+  echo "::error::Could not restart ${EC2_SERVICE_NAME}. On the instance, once: sudo bash scripts/bootstrap-ec2.sh prod ec2-user   or   sudo bash scripts/bootstrap-ec2.sh dev ec2-user" >&2
+  exit 1
+fi
 
 # systemd reports "active" as soon as the JVM starts; wait for the API to answer before declaring success.
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${SERVER_PORT:-8080}/health}"

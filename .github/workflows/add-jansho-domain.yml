@@ -31,7 +31,7 @@ jobs:
 
       - name: Verify from the internet
         run: |
-          for h in api.jansho.com dev.api.jansho.com jansho.com; do
+          for h in api.jansho.com jansho.com; do
             code="$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "https://$h/health" || echo 000)"
             echo "$h → $code"
           done

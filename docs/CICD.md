@@ -17,9 +17,10 @@ server_enabled = true
 
 ## Trigger
 
-- Push to **`dev`** → build the server JAR and deploy it to `https://dev.api.jansho.com` (GitHub Environment `development`)
-- Push to **`master`** or **`main`** → Android, web, and server; server JAR deploys to `https://api.jansho.com` (GitHub Environment `production`)
+- Push to **`dev`** → Android (dev track), web, and the server JAR. The JAR deploys to `https://dev.api.jansho.com`. The website artifact is built and is not published to jansho.com. Point `dev` at another branch to build that branch.
+- Push to **`master`** or **`main`** → the same Android and web builds, then publish the website and deploy the server JAR to `https://api.jansho.com`
 - Manual **workflow_dispatch** (optional: deploy server to dev, deploy the same JAR to prod, try iOS placeholder)
+- iOS runs on `dev` and `main` only after `ios_enabled = true`. The job is still a placeholder.
 
 ## What runs today
 
@@ -37,8 +38,8 @@ Release `lintVital` is skipped on CI (`CI` env var) to keep runs ≲5 min; run l
 | Setting | Value |
 |---|---|
 | EC2 user | `ec2-user` on both new instances |
-| Deploy path | `/opt/pansari` on each instance |
-| Service | `pansari-server` on port 8080 (nginx proxies 443) |
+| Deploy path | `/opt/jansho` (prod) and `/opt/jansho-dev` (dev) |
+| Service | `jansho-server` on port 8080, `jansho-dev-server` on port 8081 |
 | API (dev) | `https://dev.api.jansho.com` — `APP_ENV=dev`, Atlas host `pansariwala.nl9gm4j`, Firebase `jansho-dev` |
 | API (prod) | `https://api.jansho.com` — `APP_ENV=prod`, user `janshomaster_db_user` on `jansho.ek6od3a`, Firebase prod project |
 | Web (marketing + admin) | `https://jansho.com` |
@@ -96,9 +97,9 @@ Direct path pattern: **Actions → CI/CD run → Artifacts → Download zip**
 | `EC2_HOST` | `13.205.224.12` |
 | `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | Full private key PEM contents |
-| `EC2_DEPLOY_PATH` | `/opt/pansari` |
-| `EC2_SERVICE_NAME` | `pansari-server` (optional; this is the default) |
-| `EC2_WEB_ROOT` | `/var/www/pansariwala` (optional; web static root) |
+| `EC2_DEPLOY_PATH` | `/opt/jansho` |
+| `EC2_SERVICE_NAME` | `jansho-server` (optional; this is the default) |
+| `EC2_WEB_ROOT` | `/var/www/jansho` (optional; web static root) |
 
 ## One-time EC2 setup
 
@@ -142,7 +143,7 @@ Server deploy is automatic by branch. Secrets live on GitHub Environments, not a
 | `development` | push to `dev`, or manual **deploy_server** | `DEV_EC2_HOST`, `DEV_EC2_USER`, `DEV_EC2_SSH_KEY`, `DEV_EC2_DEPLOY_PATH`, optional `DEV_EC2_SERVICE_NAME` |
 | `production` | push to `master`/`main`, or manual **deploy_prod** | `PROD_EC2_HOST`, `PROD_EC2_USER`, `PROD_EC2_SSH_KEY`, `PROD_EC2_DEPLOY_PATH`, optional `PROD_EC2_SERVICE_NAME` |
 
-Use each instance’s **public Elastic IP**. A private `172.31.*` address is rejected. Mongo, JWT, and Firebase stay in that box’s `/opt/pansari/env`. `APP_ENV=prod` refuses the dev Atlas host, and `APP_ENV=dev` refuses `jansho.ek6od3a`.
+Use each instance’s **public Elastic IP**. A private `172.31.*` address is rejected. Mongo, JWT, and Firebase stay in that box’s `/opt/jansho/env` (dev: `/opt/jansho-dev/env`). `APP_ENV=prod` refuses the dev Atlas host, and `APP_ENV=dev` refuses `jansho.ek6od3a`.
 
 ## iOS (later)
 

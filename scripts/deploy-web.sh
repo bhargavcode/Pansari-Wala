@@ -7,7 +7,7 @@ set -euo pipefail
 : "${EC2_HOST:?EC2_HOST is required}"
 : "${EC2_USER:?EC2_USER is required}"
 : "${EC2_SSH_KEY_PATH:?EC2_SSH_KEY_PATH is required}"
-EC2_WEB_ROOT="${EC2_WEB_ROOT:-/var/www/pansariwala}"
+EC2_WEB_ROOT="${EC2_WEB_ROOT:-/var/www/jansho}"
 
 DIST_DIR="${DIST_DIR:-webApp/build/dist/js/productionExecutable}"
 KNOWN_HOSTS="${RUNNER_TEMP:-/tmp}/ec2_known_hosts"

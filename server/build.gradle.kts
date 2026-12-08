@@ -24,7 +24,7 @@ application {
 }
 
 tasks.shadowJar {
-    archiveBaseName.set("pansari-server")
+    archiveBaseName.set("jansho-server")
     archiveClassifier.set("all")
     archiveVersion.set("")
     mergeServiceFiles()

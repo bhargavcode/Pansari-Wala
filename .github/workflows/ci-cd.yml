@@ -66,6 +66,7 @@ jobs:
     if: |
       needs.flags.outputs.android_enabled == 'true' &&
       (
+        github.ref == 'refs/heads/dev' ||
         github.ref == 'refs/heads/main' ||
         github.ref == 'refs/heads/master' ||
         github.event_name == 'workflow_dispatch'
@@ -134,7 +135,7 @@ jobs:
         if: |
           needs.flags.outputs.android_distribute == 'true' &&
           (
-            (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
+            (github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
             github.event_name == 'workflow_dispatch'
           )
         env:
@@ -185,6 +186,7 @@ jobs:
     if: |
       needs.flags.outputs.web_enabled == 'true' &&
       (
+        github.ref == 'refs/heads/dev' ||
         github.ref == 'refs/heads/main' ||
         github.ref == 'refs/heads/master' ||
         github.event_name == 'workflow_dispatch'
@@ -222,9 +224,9 @@ jobs:
             github.event_name == 'workflow_dispatch'
           )
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.PROD_EC2_HOST || '13.205.224.12' }}
+          EC2_USER: ${{ secrets.PROD_EC2_USER || secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.PROD_EC2_SSH_KEY || secrets.EC2_SSH_KEY }}
           EC2_WEB_ROOT: ${{ secrets.EC2_WEB_ROOT }}
         run: |
           if [ -z "$EC2_HOST" ] || [ -z "$EC2_USER" ] || [ -z "$EC2_SSH_KEY" ]; then
@@ -237,10 +239,10 @@ jobs:
       - name: Deploy web to EC2
         if: steps.ec2.outputs.skip == 'false'
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_USER: ${{ secrets.EC2_USER }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_WEB_ROOT: ${{ secrets.EC2_WEB_ROOT || '/var/www/pansariwala' }}
+          EC2_HOST: ${{ secrets.PROD_EC2_HOST || '13.205.224.12' }}
+          EC2_USER: ${{ secrets.PROD_EC2_USER || secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.PROD_EC2_SSH_KEY || secrets.EC2_SSH_KEY }}
+          EC2_WEB_ROOT: /var/www/jansho
         run: |
           # Trim accidental whitespace/newlines from secrets
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
@@ -250,7 +252,7 @@ jobs:
           chmod 600 "$KEY_PATH"
           export EC2_HOST EC2_USER
           export EC2_SSH_KEY_PATH="$KEY_PATH"
-          export EC2_WEB_ROOT="${EC2_WEB_ROOT:-/var/www/pansariwala}"
+          export EC2_WEB_ROOT="/var/www/jansho"
           export DIST_DIR="webApp/build/dist/js/productionExecutable"
           echo "EC2_WEB_ROOT=$EC2_WEB_ROOT"
           chmod +x scripts/deploy-web.sh
@@ -280,7 +282,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: jansho-server-jar-${{ github.run_id }}
-          path: server/build/libs/pansari-server-all.jar
+          path: server/build/libs/jansho-server-all.jar
           if-no-files-found: error
           retention-days: 90
 
@@ -306,20 +308,20 @@ jobs:
 
       - name: Deploy JAR to dev EC2
         env:
-          EC2_HOST: ${{ secrets.DEV_EC2_HOST }}
-          EC2_USER: ${{ secrets.DEV_EC2_USER }}
-          EC2_DEPLOY_PATH: ${{ secrets.DEV_EC2_DEPLOY_PATH }}
-          EC2_SERVICE_NAME: ${{ secrets.DEV_EC2_SERVICE_NAME }}
-          EC2_SSH_KEY: ${{ secrets.DEV_EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.DEV_EC2_HOST || '13.206.33.247' }}
+          EC2_USER: ${{ secrets.DEV_EC2_USER || secrets.EC2_USER }}
+          EC2_DEPLOY_PATH: ${{ secrets.DEV_EC2_DEPLOY_PATH || '/opt/jansho-dev' }}
+          EC2_SERVICE_NAME: ${{ secrets.DEV_EC2_SERVICE_NAME || 'jansho-dev-server' }}
+          EC2_SSH_KEY: ${{ secrets.DEV_EC2_SSH_KEY || secrets.EC2_SSH_KEY }}
           CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
           CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
-          PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL }}
+          PUBLIC_API_BASE_URL: ${{ secrets.DEV_PUBLIC_API_BASE_URL || 'https://dev.api.jansho.com' }}
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
           if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$EC2_DEPLOY_PATH" ]; then
-            echo "::error::Set DEV_EC2_HOST, DEV_EC2_SSH_KEY, and DEV_EC2_DEPLOY_PATH on the development GitHub Environment."
+            echo "::error::No dev EC2 target. Dev is 13.206.33.247. Set EC2_SSH_KEY (same key on both instances) or DEV_EC2_SSH_KEY."
             exit 1
           fi
           KEY_PATH="${RUNNER_TEMP}/ec2_key.pem"
@@ -327,7 +329,8 @@ jobs:
           chmod 600 "$KEY_PATH"
           export EC2_HOST EC2_USER
           export EC2_SSH_KEY_PATH="$KEY_PATH"
-          export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
+          export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-jansho-dev-server}"
+          export SERVER_PORT=8080
           export PUBLIC_API_BASE_URL="${PUBLIC_API_BASE_URL:-https://dev.api.jansho.com}"
           chmod +x scripts/deploy-server.sh
           ./scripts/deploy-server.sh
@@ -354,20 +357,20 @@ jobs:
 
       - name: Deploy JAR to production EC2
         env:
-          EC2_HOST: ${{ secrets.PROD_EC2_HOST }}
-          EC2_USER: ${{ secrets.PROD_EC2_USER }}
-          EC2_DEPLOY_PATH: ${{ secrets.PROD_EC2_DEPLOY_PATH }}
-          EC2_SERVICE_NAME: ${{ secrets.PROD_EC2_SERVICE_NAME }}
-          EC2_SSH_KEY: ${{ secrets.PROD_EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.PROD_EC2_HOST || '13.205.224.12' }}
+          EC2_USER: ${{ secrets.PROD_EC2_USER || secrets.EC2_USER }}
+          EC2_DEPLOY_PATH: ${{ secrets.PROD_EC2_DEPLOY_PATH || '/opt/jansho' }}
+          EC2_SERVICE_NAME: ${{ secrets.PROD_EC2_SERVICE_NAME || 'jansho-server' }}
+          EC2_SSH_KEY: ${{ secrets.PROD_EC2_SSH_KEY || secrets.EC2_SSH_KEY }}
           CASHFREE_APP_ID: ${{ secrets.CASHFREE_APP_ID }}
           CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
-          PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL }}
+          PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL || 'https://api.jansho.com' }}
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
           if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$EC2_DEPLOY_PATH" ]; then
-            echo "::error::Set PROD_EC2_HOST, PROD_EC2_SSH_KEY, and PROD_EC2_DEPLOY_PATH on the production GitHub Environment. These are not the dev EC2 secrets."
+            echo "::error::No production EC2 target. Set repo secrets EC2_HOST, EC2_SSH_KEY, and EC2_DEPLOY_PATH, or PROD_EC2_* on the production environment."
             exit 1
           fi
           case "$EC2_HOST" in
@@ -381,7 +384,8 @@ jobs:
           chmod 600 "$KEY_PATH"
           export EC2_HOST EC2_USER
           export EC2_SSH_KEY_PATH="$KEY_PATH"
-          export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-pansari-server}"
+          export EC2_SERVICE_NAME="${EC2_SERVICE_NAME:-jansho-server}"
+          export SERVER_PORT=8080
           export PUBLIC_API_BASE_URL="${PUBLIC_API_BASE_URL:-https://api.jansho.com}"
           chmod +x scripts/deploy-server.sh
           ./scripts/deploy-server.sh
@@ -440,7 +444,9 @@ jobs:
     if: |
       needs.flags.outputs.ios_enabled == 'true' &&
       (
-        github.event_name == 'push' ||
+        github.ref == 'refs/heads/dev' ||
+        github.ref == 'refs/heads/main' ||
+        github.ref == 'refs/heads/master' ||
         (github.event_name == 'workflow_dispatch' && inputs.build_ios)
       )
     steps:

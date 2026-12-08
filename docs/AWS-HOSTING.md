@@ -9,10 +9,10 @@ Two EC2 instances in the new account (region `ap-south-1`). Each API listens on 
 | `https://jansho.com` | prod instance (static web) | `master` / `main` | — |
 
 ```text
-DNS (Hostinger parking NS)
-   ├── dev.api  A  →  DEV Elastic IP   →  nginx → localhost:8080  (APP_ENV=dev)
-   ├── api      A  →  PROD Elastic IP  →  nginx → localhost:8080  (APP_ENV=prod)
-   └── @ / www  A  →  PROD Elastic IP  →  /var/www/jansho
+DNS (one domain, two Elastic IPs)
+   ├── dev.api  A  →  13.206.33.247   jansho-dev-server   nginx → localhost:8080
+   ├── api      A  →  13.205.224.12   jansho-server       nginx → localhost:8080
+   └── @ / www  A  →  13.205.224.12   jansho-server       /var/www/jansho
 ```
 
 ## DNS (keep current nameservers)
@@ -26,12 +26,12 @@ In the Hostinger (or registrar) DNS panel, create:
 
 | Record | Type | Value |
 |---|---|---|
-| `@` / `jansho.com` | A | prod Elastic IP |
-| `www` | A | prod Elastic IP |
-| `api` | A | prod Elastic IP |
-| `dev.api` | A | dev Elastic IP |
+| `@` / `jansho.com` | A | `13.205.224.12` (jansho-server) |
+| `www` | CNAME | `jansho.com` |
+| `api` | A | `13.205.224.12` (jansho-server) |
+| `dev.api` | A | `13.206.33.247` (jansho-dev-server) |
 
-Allocate a new Elastic IP per instance in the new account and attach it before creating these records. The previous account IP `13.205.224.12` is not used.
+`@` and `api` are currently `16.4.81.103`. Change both to `13.205.224.12`, and add `dev.api`. Do not point `dev.api` at the prod instance.
 
 ## EC2 security group
 
