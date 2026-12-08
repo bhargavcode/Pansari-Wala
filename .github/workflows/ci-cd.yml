@@ -258,6 +258,30 @@ jobs:
           chmod +x scripts/deploy-web.sh
           ./scripts/deploy-web.sh
 
+      - name: Deploy web to dev EC2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        env:
+          EC2_HOST: ${{ secrets.DEV_EC2_HOST || '13.206.33.247' }}
+          EC2_USER: ${{ secrets.DEV_EC2_USER || secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.DEV_EC2_SSH_KEY || secrets.EC2_SSH_KEY }}
+          EC2_WEB_ROOT: /var/www/jansho
+        run: |
+          EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
+          EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "::error::No dev web target. Set DEV_EC2_SSH_KEY."
+            exit 1
+          fi
+          KEY_PATH="${RUNNER_TEMP}/ec2_key.pem"
+          printf '%s\n' "$EC2_SSH_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          export EC2_HOST EC2_USER
+          export EC2_SSH_KEY_PATH="$KEY_PATH"
+          export EC2_WEB_ROOT="/var/www/jansho"
+          export DIST_DIR="webApp/build/dist/js/productionExecutable"
+          chmod +x scripts/deploy-web.sh
+          ./scripts/deploy-web.sh
+
   server:
     name: Server (fat JAR)
     needs: flags
