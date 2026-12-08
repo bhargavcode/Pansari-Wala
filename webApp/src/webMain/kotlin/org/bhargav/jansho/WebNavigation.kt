@@ -4,6 +4,7 @@ package org.bhargav.jansho
 
 import kotlinx.browser.window
 import org.bhargav.jansho.platform.allowBrowserLeave
+import org.bhargav.jansho.util.AppConstants
 
 fun jsPathname(): String = window.location.pathname
 
@@ -26,3 +27,8 @@ fun webSessionSet(key: String, value: String) = window.sessionStorage.setItem(ke
 fun webSessionRemove(key: String) = window.sessionStorage.removeItem(key)
 
 fun isLocalWebHost(): Boolean = window.location.hostname.let { it == "localhost" || it == "127.0.0.1" }
+
+/** Local preview and the dev API host talk to the dev API. jansho.com talks to production. */
+fun isDevWebHost(): Boolean = window.location.hostname.let {
+    it == "localhost" || it == "127.0.0.1" || it == AppConstants.DEV_API_HOST
+}

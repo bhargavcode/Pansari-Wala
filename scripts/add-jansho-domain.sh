@@ -5,7 +5,7 @@ set -euo pipefail
 
 export OLD="${OLD_DOMAIN:-pansariwala.shop}"
 export NEW="${NEW_DOMAIN:-jansho.com}"
-CONF="${NGINX_CONF:-/etc/nginx/conf.d/pansariwala.conf}"
+CONF="${NGINX_CONF:-/etc/nginx/conf.d/jansho.conf}"
 
 [[ -f "$CONF" ]] || { echo "nginx config not found: $CONF" >&2; exit 1; }
 cp "$CONF" "${CONF}.bak.$(date +%s)"

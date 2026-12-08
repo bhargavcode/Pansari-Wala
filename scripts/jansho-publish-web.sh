@@ -3,7 +3,7 @@
 # Usage: jansho-publish-web <src_dir> [web_root]
 set -euo pipefail
 SRC="${1:?src dir required}"
-ROOT="${2:-/var/www/pansariwala}"
+ROOT="${2:-/var/www/jansho}"
 if [[ ! -d "$SRC" ]]; then
   echo "Source missing: $SRC" >&2
   exit 1

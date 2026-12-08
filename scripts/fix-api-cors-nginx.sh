@@ -17,7 +17,7 @@ sudo cp "$CONF" "${CONF}.bak.$(date +%s)"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMPLATE="$ROOT/scripts/nginx-jansho.conf"
 if [[ -f "$TEMPLATE" ]]; then
-  WEB_ROOT="${EC2_WEB_ROOT:-/var/www/pansariwala}"
+  WEB_ROOT="${EC2_WEB_ROOT:-/var/www/jansho}"
   sudo sed -e "s/DOMAIN/${DOMAIN}/g" -e "s|WEB_ROOT|${WEB_ROOT}|g" "$TEMPLATE" | sudo tee "$CONF" >/dev/null
 else
   echo "Template $TEMPLATE not found on this host."

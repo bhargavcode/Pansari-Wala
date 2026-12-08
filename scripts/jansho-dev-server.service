@@ -4,9 +4,9 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/pansari-dev
-EnvironmentFile=/opt/pansari-dev/env
-ExecStart=/usr/bin/java -jar /opt/pansari-dev/pansari-server-all.jar
+WorkingDirectory=/opt/jansho-dev
+EnvironmentFile=/opt/jansho-dev/env
+ExecStart=/usr/bin/java -jar /opt/jansho-dev/jansho-server-all.jar
 Restart=on-failure
 RestartSec=5
 User=ubuntu

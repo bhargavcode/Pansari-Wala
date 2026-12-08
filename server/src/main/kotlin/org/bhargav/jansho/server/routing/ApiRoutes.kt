@@ -138,6 +138,7 @@ fun Route.apiRoutes(
     engagement: org.bhargav.jansho.server.service.EngagementService,
     sponsor: org.bhargav.jansho.server.service.SponsorService,
 ) {
+    get("/") { call.respond(OkResponse(true)) }
     get("/health") { call.respond(OkResponse(true)) }
     // Public: opened from WhatsApp / SMS by borrowers, so it redirects to the UPI intent instead of returning JSON.
     get("/pay/{code}") {
