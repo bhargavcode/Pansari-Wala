@@ -212,6 +212,7 @@ object AppConstants {
     const val APP_STORE_USER_URL: String = "https://apps.apple.com/app/id000000000"
     const val APP_STORE_DELIVERY_URL: String = "https://apps.apple.com/app/id000000001"
     const val S3_BUCKET: String = "jansho-assets"
+    const val S3_BUCKET_DEV: String = "pansariwala-assets"
     const val S3_REGION: String = "ap-south-1"
     object S3Prefix {
         const val MASTER_PRODUCT_IMAGES: String = "master/product-images/"

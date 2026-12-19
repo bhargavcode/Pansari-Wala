@@ -31,6 +31,7 @@ if [[ "$MODE" == "dev" ]]; then
   CASHFREE_ENV_VALUE=sandbox
   FIREBASE_PROJECT="jansho-dev"
   FIREBASE_API_KEY_VALUE="AIzaSyAl57ptCoK3uqJd-mPfulwdoa_cHQIo0ZE"
+  S3_BUCKET_VALUE="pansariwala-assets"
   UNIT_FILE="jansho-dev-server.service"
   UNIT_PATH="/opt/jansho-dev"
 else
@@ -43,6 +44,7 @@ else
   CASHFREE_ENV_VALUE=production
   FIREBASE_PROJECT="jansho"
   FIREBASE_API_KEY_VALUE="AIzaSyBQMaUWU7eRxtbYx9kippT7_DVPq3clIVQ"
+  S3_BUCKET_VALUE="jansho-assets"
   UNIT_FILE="jansho-server.service"
   UNIT_PATH="/opt/jansho"
 fi
@@ -85,7 +87,7 @@ ADMIN_PASSWORD=
 FIREBASE_PROJECT_ID=${FIREBASE_PROJECT}
 FIREBASE_API_KEY=${FIREBASE_API_KEY_VALUE}
 PUBLIC_API_BASE_URL=${PUBLIC_URL}
-S3_BUCKET=jansho-assets
+S3_BUCKET=${S3_BUCKET_VALUE}
 AWS_REGION=ap-south-1
 REQUIRE_S3=false
 CASHFREE_APP_ID=

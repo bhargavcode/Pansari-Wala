@@ -394,6 +394,7 @@ jobs:
           CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
           PUBLIC_API_BASE_URL: ${{ secrets.DEV_PUBLIC_API_BASE_URL || 'https://dev.api.jansho.com' }}
+          S3_BUCKET: pansariwala-assets
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
@@ -443,6 +444,7 @@ jobs:
           CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_SECRET_KEY }}
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
           PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL || 'https://api.jansho.com' }}
+          S3_BUCKET: jansho-assets
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"

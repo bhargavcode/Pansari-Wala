@@ -108,6 +108,37 @@ PY
         sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
       fi
     fi
+    # Shared dev host: missing .jpg/.png API paths must fall through to Ktor, not nginx 404.
+    if grep -q 'try_files \$uri =404;' "\$NGINX_CONF" && grep -q 'jpe\\?g' "\$NGINX_CONF"; then
+      sudo cp "\$NGINX_CONF" /tmp/jansho.conf.bak
+      sudo python3 - "\$NGINX_CONF" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = """    location ~* \\.(js|mjs|css|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|otf|json|map|cvr)$ {
+        try_files $uri =404;
+    }"""
+new = """    location ~* \\.(js|mjs|css|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|otf|json|map|cvr)$ {
+        try_files $uri @jansho_dev_api;
+    }
+
+    location @jansho_dev_api {
+        proxy_pass http://jansho_dev_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }"""
+if old in text and "location @jansho_dev_api" not in text:
+    path.write_text(text.replace(old, new))
+PY
+      if ! sudo "\$NGINX_BIN" -t; then
+        echo "nginx image-route patch failed validation; restoring previous config" >&2
+        sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
+      fi
+    fi
   done
   sudo "\$NGINX_BIN" -t
   sudo systemctl reload nginx

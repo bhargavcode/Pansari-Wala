@@ -67,7 +67,9 @@ def purge_s3(env, apply):
         aws_access_key_id=env.get("AWS_ACCESS_KEY_ID"),
         aws_secret_access_key=env.get("AWS_SECRET_ACCESS_KEY"),
     )
-    bucket = env.get("S3_BUCKET", "jansho-assets")
+    bucket = env.get("S3_BUCKET") or (
+        "jansho-assets" if env.get("APP_ENV", "").lower() == "prod" else "pansariwala-assets"
+    )
     for prefix in S3_PREFIXES:
         total = 0
         for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):

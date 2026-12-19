@@ -88,11 +88,14 @@ data class ServerConfig(
             adminPassword = env("ADMIN_PASSWORD", ""),
             storageProvider = env("STORAGE_PROVIDER", "s3"),
             assetPublicBaseUrl = env("ASSET_PUBLIC_BASE_URL", env("S3_PUBLIC_BASE_URL", "")),
-            legacyAssetBaseUrls = env("LEGACY_ASSET_BASE_URLS", "https://api.jansho.com/uploads")
+            legacyAssetBaseUrls = env(
+                "LEGACY_ASSET_BASE_URLS",
+                "https://api.jansho.com/uploads,https://dev.api.jansho.com/uploads,https://jansho-assets.s3.ap-south-1.amazonaws.com,https://pansariwala-assets.s3.ap-south-1.amazonaws.com",
+            )
                 .split(',')
                 .map { it.trim() }
                 .filter { it.isNotBlank() },
-            s3Bucket = env("S3_BUCKET", "jansho-assets"),
+            s3Bucket = env("S3_BUCKET", if (prod) "jansho-assets" else "pansariwala-assets"),
             s3Region = env("AWS_REGION", "ap-south-1"),
             awsAccessKeyId = env("AWS_ACCESS_KEY_ID", ""),
             awsSecretAccessKey = env("AWS_SECRET_ACCESS_KEY", ""),

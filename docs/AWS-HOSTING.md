@@ -92,7 +92,7 @@ After DNS propagates:
 sudo certbot --nginx -d jansho.com -d www.jansho.com -d api.jansho.com -d dev.api.jansho.com
 ```
 
-## S3 — `jansho-assets` (ap-south-1)
+## S3 — `jansho-assets` (prod) and `pansariwala-assets` (dev), both `ap-south-1`
 
 All uploads go to object storage; there is no local-disk fallback. The backend is chosen by `STORAGE_PROVIDER` (currently `s3`). Mongo stores **object keys** (`partners/user-image/<id>.jpg`), and the API turns them into public URLs in every response, so switching backend or adding a CDN only needs a config change plus copying objects.
 
@@ -107,11 +107,12 @@ bash scripts/setup-s3-bucket.sh
 
 Creates the bucket, public `GetObject` policy, and CORS.
 
-### API host env (`/opt/jansho/env`)
+### API host env (`/opt/jansho/env` on prod, `/opt/jansho-dev/env` on dev)
 
 ```bash
 STORAGE_PROVIDER=s3
-S3_BUCKET=jansho-assets
+S3_BUCKET=jansho-assets          # prod
+# S3_BUCKET=pansariwala-assets   # dev
 AWS_REGION=ap-south-1
 # Credentials: prefer the EC2 instance role (jansho-s3-role). Static keys are optional:
 # AWS_ACCESS_KEY_ID=AKIA...
@@ -124,7 +125,8 @@ Then `sudo systemctl restart jansho-server`. Logs should show `Asset storage: s3
 The server refuses to start if the backend cannot authenticate.
 
 Public URLs look like:
-`https://jansho-assets.s3.ap-south-1.amazonaws.com/partners/user-image/<id>.jpg`
+`https://jansho-assets.s3.ap-south-1.amazonaws.com/partners/user-image/<id>.jpg` (prod)  
+`https://pansariwala-assets.s3.ap-south-1.amazonaws.com/partners/user-image/<id>.jpg` (dev)
 
 On startup the server rewrites any stored asset URL from a known base (current bucket, CDN, or
 `LEGACY_ASSET_BASE_URLS`, default `https://api.jansho.com/uploads`) into a plain key. Inbound
@@ -165,7 +167,7 @@ Upload API:
 - Admin also has `POST /admin/uploads`
 - Accepts PNG / JPEG / WebP only; server recompresses to JPEG and returns `{ url, thumbnailUrl, key, thumbnailKey }`
 
-IAM (EC2 role `jansho-s3-role`): `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `jansho-assets/*`, `s3:ListBucket` on the bucket.  
+IAM (EC2 role `jansho-s3-role`): `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on that instance’s bucket (`jansho-assets/*` on prod, `pansariwala-assets/*` on dev), `s3:ListBucket` on the bucket.  
 Public read is via **bucket policy** (not object ACLs).
 
 ## CI/CD
