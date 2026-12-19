@@ -72,15 +72,43 @@ if [[ -z "\$NGINX_BIN" && -x /usr/sbin/nginx ]]; then
 fi
 if [[ -n "\$NGINX_BIN" ]]; then
   # The app sends X-App-Language on every API call; nginx owns CORS, so its preflight must allow it.
-  NGINX_CONF=/etc/nginx/conf.d/jansho.conf
-  if [[ -f "\$NGINX_CONF" ]] && ! grep -q 'X-App-Language' "\$NGINX_CONF"; then
-    sudo cp "\$NGINX_CONF" /tmp/jansho.conf.bak
-    sudo sed -i 's/Access-Control-Allow-Headers "Authorization, Content-Type, Accept"/Access-Control-Allow-Headers "Authorization, Content-Type, Accept, X-App-Language"/g' "\$NGINX_CONF"
-    if ! sudo "\$NGINX_BIN" -t; then
-      echo "nginx CORS patch failed validation; restoring previous config" >&2
-      sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
+  for NGINX_CONF in /etc/nginx/conf.d/jansho-dev.conf /etc/nginx/conf.d/jansho.conf; do
+    [[ -f "\$NGINX_CONF" ]] || continue
+    if ! grep -q 'X-App-Language' "\$NGINX_CONF"; then
+      sudo cp "\$NGINX_CONF" /tmp/jansho.conf.bak
+      sudo sed -i 's/Access-Control-Allow-Headers "Authorization, Content-Type, Accept"/Access-Control-Allow-Headers "Authorization, Content-Type, Accept, X-App-Language"/g' "\$NGINX_CONF"
+      if ! sudo "\$NGINX_BIN" -t; then
+        echo "nginx CORS patch failed validation; restoring previous config" >&2
+        sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
+      fi
     fi
-  fi
+    # Dev serves the website and API on one host. A /master prefix was returning index.html for catalog APIs.
+    if grep -q 'location \^~ /master' "\$NGINX_CONF"; then
+      sudo cp "\$NGINX_CONF" /tmp/jansho.conf.bak
+      sudo python3 - "\$NGINX_CONF" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+old = """    location ^~ /master {
+        try_files /index.html =404;
+    }"""
+new = """    location = /master {
+        try_files /index.html =404;
+    }
+
+    location = /master/ {
+        try_files /index.html =404;
+    }"""
+if old not in text:
+    raise SystemExit("master location block not found")
+path.write_text(text.replace(old, new))
+PY
+      if ! sudo "\$NGINX_BIN" -t; then
+        echo "nginx master-route patch failed validation; restoring previous config" >&2
+        sudo cp /tmp/jansho.conf.bak "\$NGINX_CONF"
+      fi
+    fi
+  done
   sudo "\$NGINX_BIN" -t
   sudo systemctl reload nginx
 else
