@@ -89,6 +89,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Android track
+        id: track
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; then
+            echo "task_prefix=Prod" >> "$GITHUB_OUTPUT"
+            echo "apk_dir=prod" >> "$GITHUB_OUTPUT"
+            echo "services=androidApp/src/prod/google-services.json" >> "$GITHUB_OUTPUT"
+            echo "project_id=jansho" >> "$GITHUB_OUTPUT"
+            echo "project_number=272408187713" >> "$GITHUB_OUTPUT"
+          else
+            echo "task_prefix=Dev" >> "$GITHUB_OUTPUT"
+            echo "apk_dir=dev" >> "$GITHUB_OUTPUT"
+            echo "services=androidApp/src/dev/google-services.json" >> "$GITHUB_OUTPUT"
+            echo "project_id=jansho-dev" >> "$GITHUB_OUTPUT"
+            echo "project_number=562526054499" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Android track: $(grep task_prefix "$GITHUB_OUTPUT")"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -109,7 +127,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
           echo "ANDROID_KEYSTORE_FILE=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Assemble ${{ matrix.flavor }} dev APKs
+      - name: Assemble ${{ matrix.flavor }} ${{ steps.track.outputs.apk_dir }} APKs
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -117,8 +135,8 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           ./gradlew \
-            :androidApp:assembleDev${{ matrix.task }}Release \
-            :androidApp:assembleDev${{ matrix.task }}Debug \
+            :androidApp:assemble${{ steps.track.outputs.task_prefix }}${{ matrix.task }}Release \
+            :androidApp:assemble${{ steps.track.outputs.task_prefix }}${{ matrix.task }}Debug \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             --parallel --max-workers=4 \
             --no-daemon --stacktrace
@@ -127,7 +145,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-apks-${{ matrix.flavor }}-${{ github.run_id }}
-          path: androidApp/build/outputs/apk/dev${{ matrix.task }}/**/*.apk
+          path: androidApp/build/outputs/apk/${{ steps.track.outputs.apk_dir }}${{ matrix.task }}/**/*.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -139,23 +157,57 @@ jobs:
             github.event_name == 'workflow_dispatch'
           )
         env:
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          FIREBASE_APP_ID: ${{ secrets[format('FIREBASE_APP_ID_{0}', matrix.firebase_key)] }}
+          FIREBASE_DEV_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_PROD_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS || 'testers' }}
           COMMIT_MSG: ${{ github.event.head_commit.message || 'Manual build' }}
           FLAVOR: ${{ matrix.flavor }}
+          TRACK: ${{ steps.track.outputs.apk_dir }}
+          SERVICES: ${{ steps.track.outputs.services }}
+          EXPECTED_PROJECT_ID: ${{ steps.track.outputs.project_id }}
+          EXPECTED_PROJECT_NUMBER: ${{ steps.track.outputs.project_number }}
           KEEP: "2"
         run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ] || [ -z "$FIREBASE_APP_ID" ]; then
-            echo "Firebase secrets missing for $FLAVOR — skipping distribution"
-            exit 0
+          if [ "$TRACK" = "prod" ]; then
+            FIREBASE_SERVICE_ACCOUNT_JSON="$FIREBASE_PROD_SERVICE_ACCOUNT_JSON"
+            SECRET_NAME="FIREBASE_SERVICE_ACCOUNT_JSON"
+          else
+            FIREBASE_SERVICE_ACCOUNT_JSON="$FIREBASE_DEV_SERVICE_ACCOUNT_JSON"
+            SECRET_NAME="FIREBASE_DEV_SERVICE_ACCOUNT_JSON"
+          fi
+          case "$FLAVOR" in
+            pos) PACKAGE="org.bhargav.jansho" ;;
+            user) PACKAGE="org.bhargav.jansho.user" ;;
+            delivery) PACKAGE="org.bhargav.jansho.delivery" ;;
+            *) echo "::error::Unknown flavor $FLAVOR"; exit 1 ;;
+          esac
+          PROJECT_ID="$(jq -r '.project_info.project_id' "$SERVICES")"
+          PROJECT_NUMBER="$(jq -r '.project_info.project_number' "$SERVICES")"
+          FIREBASE_APP_ID="$(jq -r --arg pkg "$PACKAGE" '
+            .client[]
+            | select(.client_info.android_client_info.package_name == $pkg)
+            | .client_info.mobilesdk_app_id
+          ' "$SERVICES")"
+          if [ "$PROJECT_ID" != "$EXPECTED_PROJECT_ID" ] || [ "$PROJECT_NUMBER" != "$EXPECTED_PROJECT_NUMBER" ]; then
+            echo "::error::$SERVICES is project $PROJECT_ID ($PROJECT_NUMBER), expected $EXPECTED_PROJECT_ID ($EXPECTED_PROJECT_NUMBER)"
+            exit 1
+          fi
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ] || [ -z "$FIREBASE_APP_ID" ] || [ "$FIREBASE_APP_ID" = "null" ]; then
+            echo "::error::$SECRET_NAME or $EXPECTED_PROJECT_ID app id missing for $FLAVOR"
+            exit 1
           fi
           export GOOGLE_APPLICATION_CREDENTIALS="${RUNNER_TEMP}/firebase-sa.json"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          chmod 600 "$GOOGLE_APPLICATION_CREDENTIALS"
+          SA_PROJECT="$(jq -r '.project_id // empty' "$GOOGLE_APPLICATION_CREDENTIALS")"
+          if [ -n "$SA_PROJECT" ] && [ "$SA_PROJECT" != "$EXPECTED_PROJECT_ID" ]; then
+            echo "::error::$SECRET_NAME belongs to project $SA_PROJECT, expected $EXPECTED_PROJECT_ID"
+            exit 1
+          fi
 
-          apk="$(find androidApp/build/outputs/apk/dev${{ matrix.task }} -path '*/release/*.apk' | head -1)"
+          apk="$(find "androidApp/build/outputs/apk/${TRACK}${{ matrix.task }}" -path '*/release/*.apk' | head -1)"
           if [ -z "$apk" ]; then
-            echo "::error::Release APK for $FLAVOR not found"
+            echo "::error::Release APK for $FLAVOR ($TRACK) not found"
             exit 1
           fi
           NOTES="Build #${{ github.run_number }} (${GITHUB_SHA::7})
