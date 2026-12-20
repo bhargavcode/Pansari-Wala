@@ -151,6 +151,26 @@ data class PosMasterOtpChallengeDto(
 )
 
 @Serializable
+data class PosPhoneOtpVerifyRequest(
+    val phone: String,
+    val otp: String,
+    val sessionId: String? = null,
+)
+
+@Serializable
+data class PosPhoneOtpStatus(
+    val kind: String,
+    val ticket: String = "",
+)
+
+@Serializable
+data class PosPhoneOtpSelectRequest(
+    val ticket: String,
+    val role: String,
+    val client: String? = null,
+)
+
+@Serializable
 data class PosLoginResponse(
     val kind: String,
     val token: TokenResponse? = null,

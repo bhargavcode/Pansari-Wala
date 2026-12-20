@@ -193,6 +193,14 @@ fun Route.apiRoutes(
         val body = call.receive<AdminLoginRequest>()
         call.respond(store.adminLogin(body.username, body.password, call.clientIp()))
     }
+    post("/auth/pos/otp/verify") {
+        val body = call.receive<org.bhargav.jansho.server.dto.PosPhoneOtpVerifyRequest>()
+        call.respond(withContext(Dispatchers.IO) { store.posPhoneOtpVerify(body.phone, body.otp, body.sessionId) })
+    }
+    post("/auth/pos/otp/select") {
+        val body = call.receive<org.bhargav.jansho.server.dto.PosPhoneOtpSelectRequest>()
+        call.respond(withContext(Dispatchers.IO) { store.posPhoneOtpSelect(body.ticket, body.role, body.client == WEB_CLIENT) })
+    }
     post("/auth/pos/login") {
         val body = call.receive<PosLoginRequest>()
         call.respond(

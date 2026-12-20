@@ -163,6 +163,7 @@ import org.bhargav.jansho.server.dto.SyncPushResponse
 import org.bhargav.jansho.server.dto.SyncOrdersPage
 import org.bhargav.jansho.server.dto.ShopPaymentInfoDto
 import org.bhargav.jansho.server.dto.PosLoginResponse
+import org.bhargav.jansho.server.dto.PosPhoneOtpStatus
 import org.bhargav.jansho.server.dto.PosMasterOtpChallengeDto
 import org.bhargav.jansho.server.dto.TokenResponse
 import org.bhargav.jansho.server.dto.TxnDto
@@ -265,6 +266,11 @@ private const val LOGIN_SCOPE_SHOP = "shop"
 private const val LOGIN_SCOPE_ADMIN = "admin"
 private const val POS_LOGIN_SHOP = "SHOP"
 private const val POS_LOGIN_MASTER_PROOF = "MASTER_PROOF_REQUIRED"
+private const val POS_PHONE_MASTER = "MASTER"
+private const val POS_PHONE_SHOP = "SHOP"
+private const val POS_PHONE_CHOICE = "CHOICE"
+private const val POS_PHONE_REGISTER = "REGISTER"
+private const val POS_PHONE_TICKET_MS = 10 * 60 * 1_000L
 private const val APP_TOKEN_TTL_SECONDS = 7L * 24 * 60 * 60
 /** Browser sessions (master console, POS web) are shorter-lived than the native apps. */
 private const val WEB_TOKEN_TTL_SECONDS = 12L * 60 * 60
@@ -299,6 +305,7 @@ class AppStore(
         defaultShopUpi = config.defaultShopUpi,
     )
     private val sockets = ConcurrentHashMap<String, WebSocketSession>()
+    private val posPhoneTickets = ConcurrentHashMap<String, PosPhoneTicket>()
     private val acceptLocks = ConcurrentHashMap<String, Any>()
     private val shopCol = mongo.db.getCollection<ShopDoc>("shops")
     private val shopUserCol = mongo.db.getCollection<ShopUserDoc>("shop_users")
@@ -434,6 +441,83 @@ class AppStore(
         loginGuard.check(LOGIN_SCOPE_SHOP, key, clientIp)
         loginGuard.onFailure(LOGIN_SCOPE_SHOP, key, clientIp)
         error("Invalid credentials")
+    }
+
+    fun posPhoneOtpVerify(phone: String, code: String, sessionId: String?): PosPhoneOtpStatus {
+        val normalized = otp.verify(phone, code, sessionId)
+        val admin = adminUserCol.find().toList().firstOrNull {
+            runCatching { Security.normalizePhone(it.authContact) }.getOrNull() == normalized
+        }
+        val shopUser = findShopUserByPhone(normalized)
+        val now = System.currentTimeMillis()
+        posPhoneTickets.entries.removeIf { it.value.expiresAt < now }
+        val ticket = security.randomId("pot")
+        posPhoneTickets[ticket] = PosPhoneTicket(
+            phone = normalized,
+            adminId = admin?.id,
+            shopUserId = shopUser?.id,
+            expiresAt = now + POS_PHONE_TICKET_MS,
+        )
+        val kind = when {
+            admin != null && shopUser != null -> POS_PHONE_CHOICE
+            admin != null -> POS_PHONE_MASTER
+            shopUser != null -> POS_PHONE_SHOP
+            else -> POS_PHONE_REGISTER
+        }
+        return PosPhoneOtpStatus(kind = kind, ticket = ticket)
+    }
+
+    fun posPhoneOtpSelect(ticket: String, role: String, webClient: Boolean = false): TokenResponse {
+        val row = posPhoneTickets[ticket.trim()] ?: error("Invalid credentials")
+        if (row.expiresAt < System.currentTimeMillis()) {
+            posPhoneTickets.remove(ticket)
+            error("Invalid credentials")
+        }
+        val token = when (role) {
+            POS_PHONE_MASTER -> {
+                val admin = adminUserCol.find(eq("_id", row.adminId)).firstOrNull() ?: error("Invalid credentials")
+                TokenResponse(
+                    security.issueJwt(admin.id, "ADMIN", displayName = "Admin"),
+                    null,
+                    "ADMIN",
+                    admin.id,
+                    null,
+                    "Admin",
+                )
+            }
+            POS_PHONE_SHOP -> {
+                val user = shopUserCol.find(eq("_id", row.shopUserId)).firstOrNull() ?: error("Invalid credentials")
+                require(user.active) { "This login is disabled. Contact your shop admin." }
+                issueShopToken(user, webClient)
+            }
+            else -> error("Invalid credentials")
+        }
+        posPhoneTickets.remove(ticket)
+        return token
+    }
+
+    private fun findShopUserByPhone(phone: String): ShopUserDoc? {
+        val byUsername = shopUserCol.find(eq("username", phone)).firstOrNull()
+            ?: shopUserCol.find(eq("username", "91$phone")).firstOrNull()
+            ?: shopUserCol.find(eq("username", phone.lowercase())).firstOrNull()
+        if (byUsername?.active == true) return byUsername
+        val shop = shopCol.find(eq("ownerPhone", phone)).firstOrNull()
+            ?: shopCol.find(eq("ownerPhone", "91$phone")).firstOrNull()
+            ?: shopCol.find(eq("ownerPhone", "+91$phone")).firstOrNull()
+            ?: return null
+        return shopUserCol.find(and(eq("shopId", shop.id), eq("role", "SHOP"), eq("active", true))).firstOrNull()
+            ?: shopUserCol.find(and(eq("shopId", shop.id), eq("active", true))).firstOrNull()
+    }
+
+    private fun issueShopToken(row: ShopUserDoc, webClient: Boolean): TokenResponse {
+        val ttl = if (webClient) WEB_TOKEN_TTL_SECONDS else APP_TOKEN_TTL_SECONDS
+        val token = security.issueJwt(row.id, "SHOP", row.shopId, row.displayName, ttlSeconds = ttl)
+        return TokenResponse(
+            token, null, "SHOP", row.id, row.shopId, row.displayName,
+            shopRole = row.role,
+            permissions = effectivePermissions(row),
+            roleTitle = row.roleTitle,
+        )
     }
 
     fun startPosMasterOtp(
@@ -5673,3 +5757,10 @@ class AppStore(
         deletionScheduledAt = deletionScheduledAt,
     )
 }
+
+private data class PosPhoneTicket(
+    val phone: String,
+    val adminId: String?,
+    val shopUserId: String?,
+    val expiresAt: Long,
+)

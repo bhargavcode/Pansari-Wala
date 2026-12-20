@@ -398,6 +398,7 @@ jobs:
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
           PUBLIC_API_BASE_URL: ${{ secrets.DEV_PUBLIC_API_BASE_URL || 'https://dev.api.jansho.com' }}
           S3_BUCKET: pansariwala-assets
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT_JSON }}
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"
@@ -448,6 +449,7 @@ jobs:
           CASHFREE_ENV: ${{ secrets.CASHFREE_ENV }}
           PUBLIC_API_BASE_URL: ${{ secrets.PUBLIC_API_BASE_URL || 'https://api.jansho.com' }}
           S3_BUCKET: jansho-assets
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
           EC2_HOST="$(printf '%s' "$EC2_HOST" | tr -d '\r\n' | xargs)"
           EC2_USER="$(printf '%s' "${EC2_USER:-ec2-user}" | tr -d '\r\n' | xargs)"

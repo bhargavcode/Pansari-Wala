@@ -1,8 +1,11 @@
 package org.bhargav.jansho.engagement
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -110,6 +113,31 @@ val FeatureGuides: List<GuideEntry> = listOf(
 
 fun guideFor(app: String, screen: String, seen: Set<String>): GuideEntry? =
     FeatureGuides.firstOrNull { it.app == app && it.screen == screen && it.id !in seen }
+
+@Composable
+fun GuideCatalogCard(app: String, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Card(
+        modifier = modifier.fillMaxWidth().clickable { open = true },
+    ) {
+        Text(
+            stringResource(Res.string.guide_library_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        )
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(Res.string.guide_library_title)) },
+            text = { GuideCatalogList(app) },
+            confirmButton = {
+                TextButton(onClick = { open = false }) { Text(stringResource(Res.string.guide_got_it)) }
+            },
+        )
+    }
+}
 
 @Composable
 fun GuideCatalogList(app: String, modifier: Modifier = Modifier) {

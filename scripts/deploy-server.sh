@@ -66,6 +66,27 @@ if [[ -s "$ENV_UPDATES" ]]; then
   " < "$ENV_UPDATES"
 fi
 
+# FCM credentials are multiline JSON, so they are written as a file and referenced by path.
+if [[ -n "${FCM_SERVICE_ACCOUNT_JSON:-}" ]]; then
+  REMOTE_FCM="${EC2_DEPLOY_PATH%/}/fcm-service-account.json"
+  FCM_LOCAL="$(mktemp)"
+  printf '%s' "$FCM_SERVICE_ACCOUNT_JSON" > "$FCM_LOCAL"
+  echo "Updating FCM service account file on ${EC2_HOST}"
+  scp "${SSH_OPTS[@]}" "$FCM_LOCAL" "${EC2_USER}@${EC2_HOST}:${REMOTE_FCM}.tmp"
+  rm -f "$FCM_LOCAL"
+  ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" "
+    set -e
+    mv '${REMOTE_FCM}.tmp' '${REMOTE_FCM}'
+    chmod 600 '${REMOTE_FCM}'
+    touch '${REMOTE_ENV}' && chmod 600 '${REMOTE_ENV}'
+    tmp=\$(mktemp)
+    grep -v '^FCM_SERVICE_ACCOUNT_FILE=' '${REMOTE_ENV}' > \"\$tmp\" || true
+    printf 'FCM_SERVICE_ACCOUNT_FILE=%s\n' '${REMOTE_FCM}' >> \"\$tmp\"
+    cat \"\$tmp\" > '${REMOTE_ENV}'
+    rm -f \"\$tmp\"
+  "
+fi
+
 echo "Uploading $JAR_PATH -> ${EC2_USER}@${EC2_HOST}:${REMOTE_JAR}"
 scp "${SSH_OPTS[@]}" "$JAR_PATH" "${EC2_USER}@${EC2_HOST}:${REMOTE_JAR}.tmp"
 if ! ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \

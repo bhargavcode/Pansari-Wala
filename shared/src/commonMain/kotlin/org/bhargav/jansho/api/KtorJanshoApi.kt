@@ -190,6 +190,17 @@ class KtorJanshoApi(
             setBody(ShopLoginRequest(username, password, platform.takeIf { it == AppConstants.Support.PLATFORM_WEB }))
         }.body()
 
+    override suspend fun verifyPosPhoneOtp(phone: String, otp: String, sessionId: String?): PosPhoneOtpStatus =
+        client.post("auth/pos/otp/verify") {
+            setBody(PosPhoneOtpVerifyRequest(phone, otp, sessionId))
+        }.body()
+
+    override suspend fun selectPosPhoneRole(ticket: String, role: String): TokenResponse =
+        client.post("auth/pos/otp/select") {
+            val platform = org.bhargav.jansho.platform.appBuildInfo().platform
+            setBody(PosPhoneOtpSelectRequest(ticket, role, platform.takeIf { it == AppConstants.Support.PLATFORM_WEB }))
+        }.body()
+
     override suspend fun posLogin(username: String, password: String, allowMaster: Boolean): PosLoginResponse =
         client.post("auth/pos/login") {
             val platform = org.bhargav.jansho.platform.appBuildInfo().platform

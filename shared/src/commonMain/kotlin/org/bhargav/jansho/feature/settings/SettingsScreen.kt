@@ -70,7 +70,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-        org.bhargav.jansho.engagement.GuideCatalogList("POS")
+        org.bhargav.jansho.engagement.GuideCatalogCard("POS")
         if (currentAppProduct() == AppProduct.POS) {
             SponsorSettingsCard()
         }
