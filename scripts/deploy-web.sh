@@ -116,19 +116,19 @@ import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 old = """    location ~* \\.(js|mjs|css|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|otf|json|map|cvr)$ {
-        try_files $uri =404;
+        try_files \$uri =404;
     }"""
 new = """    location ~* \\.(js|mjs|css|wasm|png|jpe?g|webp|svg|ico|woff2?|ttf|otf|json|map|cvr)$ {
-        try_files $uri @jansho_dev_api;
+        try_files \$uri @jansho_dev_api;
     }
 
     location @jansho_dev_api {
         proxy_pass http://jansho_dev_api;
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 120s;
     }"""
 if old in text and "location @jansho_dev_api" not in text:
