@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +44,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.bhargav.jansho.designsystem.AdaptivePane
+import org.bhargav.jansho.designsystem.BarcodeField
 import org.bhargav.jansho.feature.catalog.VariantListEditor
+import org.bhargav.jansho.media.ImageSource
+import org.bhargav.jansho.media.ImageUploadFeature
+import org.bhargav.jansho.media.LifecycleImageUploader
+import org.bhargav.jansho.media.ProductImageSlots
+import org.bhargav.jansho.media.UploadedImage
+import org.bhargav.jansho.platform.ImagePicker
 import org.bhargav.jansho.feature.catalog.ProductSheetImportDialog
 import org.bhargav.jansho.feature.catalog.SheetImportUiState
 import org.bhargav.jansho.i18n.UiText
@@ -67,9 +75,11 @@ import org.bhargav.jansho.generated.resources.shop_min_order_none
 import org.bhargav.jansho.generated.resources.shop_free_delivery_label
 import org.bhargav.jansho.generated.resources.shop_free_delivery_amount
 import org.bhargav.jansho.generated.resources.action_back
+import org.bhargav.jansho.generated.resources.field_barcode
 import org.bhargav.jansho.generated.resources.field_name
 import org.bhargav.jansho.generated.resources.field_name_hi
 import org.bhargav.jansho.generated.resources.field_unit
+import org.bhargav.jansho.generated.resources.error_image_upload_failed
 import org.bhargav.jansho.generated.resources.master_accepted_orders
 import org.bhargav.jansho.generated.resources.master_actions
 import org.bhargav.jansho.generated.resources.master_added_date
@@ -556,8 +566,11 @@ private fun FeatureToggle(label: String, checked: Boolean, onToggle: () -> Unit)
 internal const val MASTER_PAGE_SIZE = 25
 internal const val MASTER_SEARCH_DEBOUNCE_MS = 350L
 
-internal suspend fun uploadMasterProductImage(api: MasterApi, token: String): String =
-    uploadMasterImage(api, token, AppConstants.S3Prefix.MASTER_PRODUCT_IMAGES)
+internal suspend fun uploadMasterProductImage(
+    api: MasterApi,
+    token: String,
+    source: ImageSource = ImageSource.GALLERY,
+): String = uploadMasterImage(api, token, AppConstants.S3Prefix.MASTER_PRODUCT_IMAGES, source)
 
 /** Returns null when the user dismisses the picker. */
 internal suspend fun uploadMasterImageOrNull(
@@ -571,15 +584,20 @@ internal suspend fun uploadMasterImageOrNull(
     return uploadPicked(api, token, prefix, picked)
 }
 
-private suspend fun uploadMasterImage(api: MasterApi, token: String, prefix: String): String {
-    val picked = pickMasterFile() ?: error("No file selected")
+private suspend fun uploadMasterImage(
+    api: MasterApi,
+    token: String,
+    prefix: String,
+    source: ImageSource = ImageSource.GALLERY,
+): String {
+    val picked = pickMasterFile(source) ?: error("No file selected")
     return uploadPicked(api, token, prefix, picked)
 }
 
 private data class MasterPickedFile(val bytes: ByteArray, val mimeType: String, val name: String)
 
-private suspend fun pickMasterFile(): MasterPickedFile? {
-    val picked = org.koin.mp.KoinPlatform.getKoin().get<org.bhargav.jansho.platform.ImagePicker>().pickImage()
+private suspend fun pickMasterFile(source: ImageSource = ImageSource.GALLERY): MasterPickedFile? {
+    val picked = org.koin.mp.KoinPlatform.getKoin().get<ImagePicker>().pickImage(source)
         ?: return null
     return MasterPickedFile(picked.bytes, picked.mimeType, picked.displayName)
 }
@@ -612,7 +630,7 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
     var sale by rememberSaveable { mutableStateOf("0") }
     var cost by rememberSaveable { mutableStateOf("0") }
     var unit by rememberSaveable { mutableStateOf(ProductUnit.PIECE.name) }
-    var imageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var barcode by rememberSaveable { mutableStateOf("") }
     var sku by rememberSaveable { mutableStateOf("") }
     var stock by rememberSaveable { mutableStateOf("0") }
     var lowStock by rememberSaveable { mutableStateOf("0") }
@@ -623,8 +641,27 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
     var active by rememberSaveable { mutableStateOf(true) }
     var variants by remember { mutableStateOf<List<ProductVariantDto>>(emptyList()) }
     var loadedId by remember { mutableStateOf<String?>(null) }
-    var uploading by remember { mutableStateOf(false) }
     var taxonomy by remember { mutableStateOf(MasterCatalogTaxonomy()) }
+    val imagePicker = remember { org.koin.mp.KoinPlatform.getKoin().get<ImagePicker>() }
+    val imageUploader = remember(token) {
+        LifecycleImageUploader(
+            scope = scope,
+            picker = imagePicker,
+            upload = { prefix, compressed ->
+                val result = api.uploadFile(
+                    token,
+                    prefix,
+                    compressed.displayName,
+                    compressed.bytes,
+                    compressed.mimeType,
+                )
+                UploadedImage(result.url, result.thumbnailUrl)
+            },
+            slotCount = AppConstants.PHOTO_MAX_PRODUCT_IMAGES,
+        )
+    }
+    val imageSlots by imageUploader.slots.collectAsState()
+    val imageUploadFailed = stringResource(Res.string.error_image_upload_failed)
     LaunchedEffect(token) {
         runCatching { taxonomy = loadTaxonomy(api, token) }.onFailure { onStatus(it.message.orEmpty()) }
     }
@@ -638,7 +675,8 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
                 name = p.name; nameHi = p.nameHi; categoryId = p.categoryId
                 subcategoryId = p.subcategoryId.orEmpty(); brand = p.brandName; company = p.companyName
                 sale = p.salePrice.toString(); cost = p.cost.toString(); unit = p.unit
-                imageUrls = (p.imageUrls.ifEmpty { listOfNotNull(p.imageUrl) }).take(4)
+                barcode = p.barcode.orEmpty()
+                imageUploader.seedUrls((p.imageUrls.ifEmpty { listOfNotNull(p.imageUrl) }).take(AppConstants.PHOTO_MAX_PRODUCT_IMAGES))
                 sku = p.sku; stock = p.stockQty.toString()
                 lowStock = p.lowStockThreshold.toString(); tags = p.tags; weight = p.weightKg.toString()
                 dimensions = p.dimensions; description = p.description; active = p.active
@@ -656,37 +694,15 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
                 val cols = if (wc == WindowWidthClass.Compact) 1 else 3
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = cols) {
                     Column(Modifier.widthIn(min = 240.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(Res.string.master_upload_image), fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            imageUrls.forEach { url ->
-                                Box {
-                                    ImageThumb(url, Modifier.size(72.dp))
-                                    TextButton(
-                                        onClick = { imageUrls = imageUrls - url },
-                                        modifier = Modifier.align(Alignment.TopEnd),
-                                    ) { Text("×") }
-                                }
-                            }
-                        }
-                        if (imageUrls.size < 4) {
-                            OutlinedButton(
-                                enabled = !uploading,
-                                onClick = {
-                                    scope.launch {
-                                        uploading = true
-                                        val result = runCatching { uploadMasterProductImage(api, token) }
-                                        result.onSuccess { url ->
-                                            imageUrls = (imageUrls + url).distinct().take(4)
-                                        }.onFailure { onStatus(it.message ?: "Upload failed. Try again.") }
-                                        uploading = false
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    if (uploading) "…" else stringResource(Res.string.master_upload_image),
-                                )
-                            }
-                        }
+                        ProductImageSlots(
+                            slots = imageSlots,
+                            feature = ImageUploadFeature.MASTER_PRODUCT,
+                            onAdd = { slot, source ->
+                                imageUploader.pickAndUpload(slot, ImageUploadFeature.MASTER_PRODUCT.prefix, source)
+                            },
+                            onRetry = imageUploader::retry,
+                            onClear = imageUploader::clear,
+                        )
                         Text(stringResource(Res.string.master_general_info), fontWeight = FontWeight.SemiBold)
                         OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.master_product_name)) }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(nameHi, { nameHi = it }, label = { Text(stringResource(Res.string.field_name_hi)) }, modifier = Modifier.fillMaxWidth())
@@ -696,6 +712,14 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
                         OutlinedTextField(sale, { sale = it }, label = { Text(stringResource(Res.string.master_sale_price)) }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(cost, { cost = it }, label = { Text(stringResource(Res.string.master_cost)) }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(unit, { unit = it }, label = { Text(stringResource(Res.string.field_unit)) }, modifier = Modifier.fillMaxWidth())
+                        if (variants.none { it.name.isNotBlank() }) {
+                            BarcodeField(
+                                value = barcode,
+                                onValueChange = { barcode = it },
+                                label = stringResource(Res.string.field_barcode),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         Text("${stringResource(Res.string.master_effective_price)}: ${formatInr(effective)}", style = MaterialTheme.typography.bodyMedium)
                     }
                     Column(Modifier.widthIn(min = 240.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -714,9 +738,9 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
                         VariantListEditor(
                             variants = variants,
                             onChange = { variants = it },
-                            onPickImage = { _ ->
-                                runCatching { uploadMasterProductImage(api, token) }
-                                    .onFailure { onStatus(it.message ?: "Upload failed. Try again.") }
+                            onPickImage = { source ->
+                                runCatching { uploadMasterProductImage(api, token, source) }
+                                    .onFailure { onStatus(it.message ?: imageUploadFailed) }
                                     .getOrNull()
                             },
                         )
@@ -736,6 +760,11 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = name.isNotBlank() && categoryId.isNotBlank(), onClick = {
+                    if (imageUploader.hasInFlight() || imageUploader.hasFailures()) {
+                        onStatus(imageUploadFailed)
+                        return@Button
+                    }
+                    val imageUrls = imageUploader.readyUrls()
                     scope.launch {
                         runCatching {
                             api.saveProduct(
@@ -746,6 +775,7 @@ internal fun ProductEditScreen(token: String, productId: String?, onNavigate: (M
                                     nameHi = nameHi,
                                     categoryId = categoryId,
                                     unit = unit,
+                                    barcode = barcode.trim().ifBlank { null },
                                     imageUrl = imageUrls.firstOrNull(),
                                     thumbnailUrl = imageUrls.firstOrNull(),
                                     imageUrls = imageUrls,
