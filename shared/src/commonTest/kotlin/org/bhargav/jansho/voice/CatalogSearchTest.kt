@@ -3,16 +3,15 @@ package org.bhargav.jansho.voice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.bhargav.jansho.data.seed.SeedData
+import org.bhargav.jansho.domain.model.ProductUnit
 
 class CatalogSearchTest {
 
-    private val base = SeedData.products().first()
     private val catalog = listOf(
-        base.copy(id = "p1", name = "Parle-G Biscuit", nameHi = "", voiceAlias = null, brandName = "Parle"),
-        base.copy(id = "p2", name = "Monaco Biscuit", nameHi = "", voiceAlias = null, brandName = "Parle"),
-        base.copy(id = "p3", name = "Soyabean Oil", nameHi = "", voiceAlias = null, brandName = "Fortune"),
-        base.copy(id = "p4", name = "Cheeni", nameHi = "चीनी", voiceAlias = null, brandName = ""),
+        TestVoiceCatalog.product("p1", "Parle-G Biscuit", "", ProductUnit.PACKET, null, "Parle"),
+        TestVoiceCatalog.product("p2", "Monaco Biscuit", "", ProductUnit.PACKET, null, "Parle"),
+        TestVoiceCatalog.product("p3", "Soyabean Oil", "", ProductUnit.LITRE, null, "Fortune"),
+        TestVoiceCatalog.product("p4", "Cheeni", "चीनी", ProductUnit.KG, null),
     )
 
     @Test

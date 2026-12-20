@@ -3,7 +3,6 @@ package org.bhargav.jansho.voice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.ProductUnit
 
 class VoiceIntentParserTest {
@@ -53,7 +52,7 @@ class VoiceIntentParserTest {
 
     @Test
     fun matchesSeedCatalogForSampleUtterance() {
-        val catalog = SeedData.products()
+        val catalog = TestVoiceCatalog.products()
         val items = VoiceIntentParser.parse("1 kilo chini, 2 kilo tuar daal, 50 gram masala")
         val matched = items.mapNotNull { line ->
             ProductFuzzyMatcher.findBest(line.productQuery, catalog)?.product?.name
@@ -65,7 +64,7 @@ class VoiceIntentParserTest {
 
     @Test
     fun matchesEnglishNameFromDevanagariTranscript() {
-        val sugarOnly = SeedData.products().map { it.copy(nameHi = "", voiceAlias = null) }
+        val sugarOnly = TestVoiceCatalog.products().map { it.copy(nameHi = "", voiceAlias = null) }
             .filter { it.name == "Sugar" }
         val match = ProductFuzzyMatcher.findBest("शुगर", sugarOnly)
         assertEquals("Sugar", match?.product?.name)
@@ -73,7 +72,7 @@ class VoiceIntentParserTest {
 
     @Test
     fun sharedWordAloneIsNotConfident() {
-        val catalog = SeedData.products().filter { it.name == "Toor Dal" }
+        val catalog = TestVoiceCatalog.products().filter { it.name == "Toor Dal" }
             .map { it.copy(name = "Moong Dal", nameHi = "मूंग दाल", voiceAlias = null) }
         val candidates = ProductFuzzyMatcher.findCandidates("chana dal", catalog, 2)
         assertTrue(!ProductFuzzyMatcher.isConfident(candidates))
@@ -81,7 +80,7 @@ class VoiceIntentParserTest {
 
     @Test
     fun matchesDhaniyaHindiUtterance() {
-        val catalog = SeedData.products()
+        val catalog = TestVoiceCatalog.products()
         val items = VoiceIntentParser.parse("धनिया पाउडर दो पैकेट")
         val match = ProductFuzzyMatcher.findBest(items.single().productQuery, catalog)
         assertTrue(match != null)

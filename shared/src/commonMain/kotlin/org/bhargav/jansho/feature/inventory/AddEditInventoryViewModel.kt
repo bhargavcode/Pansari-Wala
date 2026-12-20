@@ -22,7 +22,6 @@ import org.bhargav.jansho.api.toDto
 import org.bhargav.jansho.api.toModel
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Product
 import org.bhargav.jansho.domain.model.ProductCategory
 import org.bhargav.jansho.domain.model.ProductUnit
@@ -175,7 +174,7 @@ class AddEditInventoryViewModel(
 
     fun dismissError() { _uiState.update { it.copy(error = null) } }
 
-    private var shopId: String = SeedData.DEMO_SHOP_ID
+    private var shopId: String = AppConstants.DEMO_SHOP_ID
     private var loadedProduct: Product? = null
     private val loadedProductId: String? get() = loadedProduct?.id
     private var started = false
@@ -186,7 +185,7 @@ class AddEditInventoryViewModel(
         started = true
         viewModelScope.launch {
             shopRepository.ensureSeeded()
-            shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             if (productId != null) {
                 shopRepository.findProduct(productId)?.let { fillFrom(it) }
             }

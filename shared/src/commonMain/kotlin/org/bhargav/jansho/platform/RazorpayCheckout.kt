@@ -34,7 +34,6 @@ class NoOpRazorpayCheckout : RazorpayCheckout {
 
 internal fun devRazorpayOrNull(keyId: String, orderId: String): Result<RazorpayPaymentResult>? {
     if (
-        keyId.isBlank() ||
         keyId == AppConstants.Razorpay.DEV_KEY_ID ||
         orderId.startsWith(AppConstants.Razorpay.DEV_ORDER_PREFIX)
     ) {

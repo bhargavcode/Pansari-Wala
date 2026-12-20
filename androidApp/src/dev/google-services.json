@@ -61,6 +61,63 @@
           "other_platform_oauth_client": []
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562526054499:android:0bb58c1f06f33e75c8f056",
+        "android_client_info": {
+          "package_name": "org.bhargav.jansho.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAl57ptCoK3uqJd-mPfulwdoa_cHQIo0ZE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562526054499:android:1eea05c5a155c802c8f056",
+        "android_client_info": {
+          "package_name": "org.bhargav.jansho.delivery.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAl57ptCoK3uqJd-mPfulwdoa_cHQIo0ZE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562526054499:android:62e56f84c0d76534c8f056",
+        "android_client_info": {
+          "package_name": "org.bhargav.jansho.user.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAl57ptCoK3uqJd-mPfulwdoa_cHQIo0ZE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
     }
   ],
   "configuration_version": "1"

@@ -1,8 +1,8 @@
 ---
 name: pansari-room-db
 description: >-
-  Extends Pansari Wala Room KMP schema, DAOs, seed data, and ShopRepository.
-  Use when adding entities, migrations, inventory/order persistence, or seed products.
+  Extends Pansari Wala Room KMP schema, DAOs, and ShopRepository.
+  Use when adding entities, migrations, or inventory/order persistence.
 ---
 
 # Room DB workflow
@@ -11,11 +11,10 @@ description: >-
 1. `shared/src/nonWebMain/.../data/db/ShopDatabase.kt`
 2. Relevant entity + DAO only
 3. `RoomShopRepository.kt` mapping methods you will touch
-4. `SeedData.kt` only if catalog/users change
 
 ## Rules
 - Keep `ShopRepository` API stable; prefer additive methods.
-- New products: add to `SeedData` and rely on missing-id upsert in `ensureSeeded`.
+- Do not seed local users or catalog; `ensureSeeded` stays a no-op.
 - Do not put Room deps in js/wasm source sets.
 - After entity change: Android assemble + iOS shared compile.
 

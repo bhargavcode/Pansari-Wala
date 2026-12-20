@@ -19,7 +19,6 @@ KMP + Compose Multiplatform, package `org.bhargav.pansariwala`.
 | Inventory | `shared/.../feature/inventory/` |
 | Voice STT/parser | `shared/.../voice/` + `androidMain|iosMain|jsMain|wasmJsMain/.../voice/` |
 | Room DB | `shared/src/nonWebMain/.../data/db/` |
-| Seed | `shared/.../data/seed/SeedData.kt` |
 | Domain models | `shared/.../domain/` |
 | Android app | `androidApp/` (flavors: `pos`, `user`, `delivery`) |
 | iOS app | `iosApp/` (`PansariProduct` in Info.plist) |
@@ -30,7 +29,7 @@ KMP + Compose Multiplatform, package `org.bhargav.pansariwala`.
 
 ## Facts (do not re-derive)
 - DB: Room on Android/iOS (`nonWebMain`); in-memory on js/wasm.
-- Auth: local seeded users (`owner`/`cashier`, password `1234`).
+- Auth: shop login against the server; local Room has no seeded users.
 - Nav: Splash → Login → Dashboard (+ inventory/order routes).
 - Voice: mic on order search; continuous STT; cart add on stable phrase.
-- Demo shop id: `shop_1`.
+- Fallback shop id: `shop_1`.

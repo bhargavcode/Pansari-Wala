@@ -36,7 +36,6 @@ import org.bhargav.jansho.api.rethrowIfStructuredCancellation
 import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.auth.ShopAccess
 import org.bhargav.jansho.domain.auth.ShopPermission
 import org.bhargav.jansho.domain.auth.ShopRoles
@@ -242,7 +241,7 @@ class ShopProfileViewModel(
             ProfileTab.SHOP, ProfileTab.RIDERS -> Unit
             ProfileTab.STAFF -> request { _uiState.update { it.copy(staff = api.shopStaff()) } }
             ProfileTab.OFFERS -> request {
-                val shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+                val shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
                 val products = shopRepository.observeProducts(shopId).first()
                 _uiState.update { it.copy(offers = api.shopManagedOffers(all = true), products = products) }
             }

@@ -31,7 +31,6 @@ import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
 import org.bhargav.jansho.data.local.currentStaffStamp
 import org.bhargav.jansho.data.local.stampedBy
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Order
 import org.bhargav.jansho.domain.model.OrderChannel
 import org.bhargav.jansho.domain.model.OrderItem
@@ -251,7 +250,7 @@ class OrderEditorViewModel(
 
     fun dismissError() { _uiState.update { it.copy(error = null) } }
 
-    private var shopId: String = SeedData.DEMO_SHOP_ID
+    private var shopId: String = AppConstants.DEMO_SHOP_ID
     private var editingOrderId: String? = null
     private var editingChannel: org.bhargav.jansho.domain.model.OrderChannel? = null
     private var editingStatus: org.bhargav.jansho.domain.model.OrderStatus? = null
@@ -440,7 +439,7 @@ class OrderEditorViewModel(
         loadedKey = key
         viewModelScope.launch {
             shopRepository.ensureSeeded()
-            shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             val allProducts = shopRepository.observeProducts(shopId).first()
             val byId = allProducts.associateBy { it.id }
             val catalog = allProducts.filter { it.isActive }

@@ -13,7 +13,6 @@ private class AndroidCrashReporter : CrashReporter {
     override fun setCustomKeys(params: Map<String, String>) {
         customKeys.putAll(params)
         // FirebaseCrashlytics.getInstance().apply { params.forEach { (k, v) -> setCustomKey(k, v) } }
-        Log.d("CrashReporter", "customKeys=$customKeys")
     }
 
     override fun recordException(throwable: Throwable, params: Map<String, String>) {

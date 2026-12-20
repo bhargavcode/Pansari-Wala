@@ -165,6 +165,7 @@ import org.bhargav.jansho.server.dto.TokenResponse
 import org.bhargav.jansho.server.dto.TxnDto
 import org.bhargav.jansho.server.dto.UploadResultDto
 import org.bhargav.jansho.server.security.Security
+import org.bhargav.jansho.server.storage.AssetJanitor
 import org.bhargav.jansho.server.storage.AssetRefs
 import org.bhargav.jansho.server.storage.AssetStorage
 import java.util.UUID
@@ -279,6 +280,7 @@ class AppStore(
     storage: AssetStorage,
     private val assets: AssetRefs,
     private val push: PushService,
+    private val assetJanitor: AssetJanitor,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val cashfree = CashfreeGateway(config)
@@ -660,8 +662,10 @@ class AppStore(
 
     fun updateCustomerPhoto(userId: String, imageUrl: String): CustomerDto {
         require(assets.isValidRef(imageUrl)) { "Invalid profile photo URL" }
+        val previous = customerCol.find(eq("_id", userId)).firstOrNull()?.imageUrl
         val result = customerCol.updateOne(eq("_id", userId), set("imageUrl", assets.toKey(imageUrl).take(2_048)))
         require(result.matchedCount > 0) { "Customer not found" }
+        assetJanitor.retire(listOf(previous), listOf(imageUrl))
         return me(userId)
     }
 
@@ -1611,7 +1615,7 @@ class AppStore(
                 "shop_upi" to shopUpi,
             ),
         )
-        return RazorpayOrderDto(orderId, request.amountPaise, "INR", config.razorpayKeyId.ifBlank { "rzp_test_dev" })
+        return RazorpayOrderDto(orderId, request.amountPaise, "INR", config.razorpayKeyId)
     }
 
     fun verifyPayment(orderId: String, paymentId: String, signature: String): Boolean =
@@ -3241,6 +3245,10 @@ class AppStore(
             joinedAt = existing?.joinedAt ?: System.currentTimeMillis(),
         )
         partnerCol.replaceOne(eq("_id", doc.id), doc, ReplaceOptions().upsert(true))
+        assetJanitor.retire(
+            listOf(existing?.platePhoto, existing?.vehiclePhoto, existing?.profilePhoto, existing?.dlPhoto, existing?.idPhoto),
+            listOf(plate, vehicle, profile, dl, idDoc),
+        )
         customerCol.deleteMany(eq("phone", phone))
         // Firebase needs app proof, which only /auth/otp/request carries; an empty session tells the app to call it.
         return if (config.devAuth) requestOtp(phone) else OtpSessionResponse(sessionId = "")
@@ -3308,11 +3316,13 @@ class AppStore(
 
     fun updatePartnerProfilePhoto(partnerId: String, profilePhotoUrl: String) {
         require(assets.isValidRef(profilePhotoUrl)) { "Invalid profile photo URL" }
+        val previous = partnerCol.find(eq("_id", partnerId)).firstOrNull()?.profilePhoto
         val result = partnerCol.updateOne(
             eq("_id", partnerId),
             set("profilePhoto", assets.toKey(profilePhotoUrl).take(2_048)),
         )
         require(result.matchedCount > 0) { "Partner not found" }
+        assetJanitor.retire(listOf(previous), listOf(profilePhotoUrl))
     }
 
     fun updatePartnerLocation(partnerId: String, lat: Double, lng: Double) {
@@ -3471,6 +3481,9 @@ class AppStore(
             set("partnerProgress", "CAPTURE")
         }
         orderCol.updateOne(eq("_id", orderId), updates)
+        if (assets.isValidRef(photoOne) && assets.isValidRef(photoTwo)) {
+            assetJanitor.retire(row.pickupPhotos, listOf(photoOne, photoTwo))
+        }
         return getOrder(orderId)
     }
 
@@ -3587,6 +3600,7 @@ class AppStore(
             ),
         )
         publishOrderUpdate(orderId, row.status)
+        assetJanitor.retire(row.pickupPhotos, listOf(photoOne, photoTwo))
         return getOrder(orderId)
     }
 
@@ -3627,7 +3641,10 @@ class AppStore(
             val previous = productCol.find(eq("_id", product.id)).firstOrNull()
             val doc = product.toDoc().keepTranslations(previous)
             val stored = productCol.replaceOne(eq("_id", product.id), doc, ReplaceOptions().upsert(true))
-            if (stored.wasAcknowledged()) recordPriceChange(previous, doc)
+            if (stored.wasAcknowledged()) {
+                recordPriceChange(previous, doc)
+                assetJanitor.retire(previous.imageKeys(), doc.imageKeys())
+            }
         }
         // Bills before products: a pushed product carries the device stock, which already includes its bills.
         val accepted = ArrayList<OfflineOrderAck>(request.offlineOrders.size)
@@ -3661,6 +3678,7 @@ class AppStore(
             val stored = productCol.replaceOne(eq("_id", product.id), doc, ReplaceOptions().upsert(true))
             if (stored.wasAcknowledged()) {
                 recordPriceChange(existing, doc)
+                assetJanitor.retire(existing.imageKeys(), doc.imageKeys())
                 acceptedProducts += OfflineOrderAck(product.id, envelope.revision)
             }
         }
@@ -3876,6 +3894,7 @@ class AppStore(
             }
         }
         masterProductCol.replaceOne(eq("_id", id), doc, ReplaceOptions().upsert(true))
+        assetJanitor.retire(existing.imageKeys(), doc.imageKeys())
         if (existing != null && (existing.categoryId != doc.categoryId || existing.subcategoryId != doc.subcategoryId)) {
             productCol.updateMany(
                 eq("masterProductId", id),
@@ -4049,6 +4068,7 @@ class AppStore(
                 if (!dryRun) {
                     productCol.replaceOne(eq("_id", doc.id), doc, ReplaceOptions().upsert(true))
                     recordPriceChange(match, doc)
+                    assetJanitor.retire(match.imageKeys(), doc.imageKeys())
                 }
                 tally.count(match == null, merge)
             }
@@ -4519,6 +4539,7 @@ class AppStore(
         if (updates.isNotEmpty()) {
             shopCol.updateOne(eq("_id", shopId), combine(updates))
         }
+        if (imageUrl != null) assetJanitor.retire(listOf(shop.imageUrl), listOf(imageUrl))
     }
 
     private fun shopUser(userId: String): ShopUserDoc =
@@ -5340,6 +5361,14 @@ class AppStore(
     }
 
     /** Keys for storage; call sites resolve to URLs when building DTOs. */
+    private fun ProductDoc?.imageKeys(): List<String> =
+        this?.let { it.imageUrls + it.variants.flatMap { variant -> variant.imageUrls } }.orEmpty()
+
+    private fun MasterProductDoc?.imageKeys(): List<String> =
+        this?.let {
+            listOfNotNull(it.imageUrl, it.thumbnailUrl) + it.imageUrls + it.variants.flatMap { variant -> variant.imageUrls }
+        }.orEmpty()
+
     private fun normalizeProductImageUrls(
         imageUrls: List<String>,
         imageUrl: String?,

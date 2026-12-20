@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Product
 import org.bhargav.jansho.domain.model.StockSupplier
 import org.bhargav.jansho.domain.model.SupplierAutoRequest
@@ -69,12 +68,12 @@ class SuppliersViewModel(
     private val _state = MutableStateFlow(SuppliersUiState())
     val state: StateFlow<SuppliersUiState> = _state.asStateFlow()
 
-    private var shopId = SeedData.DEMO_SHOP_ID
+    private var shopId = AppConstants.DEMO_SHOP_ID
     private var book = SupplierBook()
 
     init {
         viewModelScope.launch {
-            shopId = prefs.getShopId() ?: SeedData.DEMO_SHOP_ID
+            shopId = prefs.getShopId() ?: AppConstants.DEMO_SHOP_ID
             book = prefs.getSupplierBook(shopId)
             _state.update {
                 it.copy(

@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 import org.bhargav.jansho.server.db.CustomerDoc
 import org.bhargav.jansho.server.db.MongoApp
 import org.bhargav.jansho.server.db.OrderDoc
+import org.bhargav.jansho.server.storage.AssetJanitor
 import org.bhargav.jansho.server.dto.CampaignDto
 import org.bhargav.jansho.server.dto.CampaignWriteDto
 import org.bhargav.jansho.server.dto.DropoffDto
@@ -153,6 +154,7 @@ private data class JourneyDoc(
 class EngagementService(
     mongo: MongoApp,
     private val push: PushService,
+    private val assetJanitor: AssetJanitor,
 ) {
     private val settingsCol = mongo.db.getCollection<SettingsDoc>("engage_settings")
     private val carts = mongo.db.getCollection<CartSnapDoc>("engage_carts")
@@ -304,7 +306,9 @@ class EngagementService(
             endsAt = end,
             enabled = body.enabled,
         )
+        val previous = flashes.find(eq("_id", doc.id)).firstOrNull()?.imageUrl
         flashes.replaceOne(eq("_id", doc.id), doc, com.mongodb.client.model.ReplaceOptions().upsert(true))
+        assetJanitor.retire(listOf(previous), listOf(doc.imageUrl))
         return doc.toAdmin()
     }
 

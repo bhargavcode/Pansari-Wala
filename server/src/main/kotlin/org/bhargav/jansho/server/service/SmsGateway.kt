@@ -33,7 +33,6 @@ class SmsGateway(private val config: ServerConfig) {
     /** Returns false when SMS is not configured or the gateway rejected the message. */
     suspend fun send(phone10: String, message: String): Boolean {
         if (!enabled) {
-            println("SMS (not configured) to ******${phone10.takeLast(4)}: $message")
             return false
         }
         return runCatching {

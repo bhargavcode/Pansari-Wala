@@ -36,8 +36,8 @@ object OtpErrorCode {
 }
 
 /**
- * Phone OTP owned by the server. Production sends and checks the code through Firebase Phone Auth
- * (Identity Toolkit); `AUTH_DEV_MODE=true` uses a fixed code with no SMS.
+ * Phone OTP owned by the server. Sends and checks the code through Firebase Phone Auth
+ * (Identity Toolkit) on both the jansho and jansho-dev tracks.
  */
 class OtpService(
     private val config: ServerConfig,
@@ -49,23 +49,19 @@ class OtpService(
 
     init {
         val mode = when {
-            config.devAuth -> "dev (fixed $DEV_OTP, no SMS)"
             firebase.isConfigured -> "firebase (project ${config.firebaseProjectId})"
-            else -> "UNAVAILABLE — set FIREBASE_API_KEY or AUTH_DEV_MODE=true"
+            else -> "UNAVAILABLE — set FIREBASE_API_KEY"
         }
         println("OTP mode: $mode")
     }
 
-    fun config(): OtpConfigResponse = when {
-        config.devAuth -> OtpConfigResponse(mode = MODE_DEV)
-        else -> OtpConfigResponse(
-            mode = MODE_FIREBASE,
-            recaptchaSiteKey = runCatching { firebase.recaptchaSiteKey() }
-                .onFailure { println("WARN: Firebase reCAPTCHA site key fetch failed: ${it.message}") }
-                .getOrDefault(""),
-            authDomain = "${config.firebaseProjectId}.firebaseapp.com",
-        )
-    }
+    fun config(): OtpConfigResponse = OtpConfigResponse(
+        mode = MODE_FIREBASE,
+        recaptchaSiteKey = runCatching { firebase.recaptchaSiteKey() }
+            .onFailure { println("WARN: Firebase reCAPTCHA site key fetch failed: ${it.message}") }
+            .getOrDefault(""),
+        authDomain = "${config.firebaseProjectId}.firebaseapp.com",
+    )
 
     fun request(rawPhone: String, clientIp: String?, proof: OtpAppProof = OtpAppProof()): OtpSessionResponse {
         val phone = validPhone(rawPhone)
@@ -90,24 +86,23 @@ class OtpService(
             )
         }
         val sessionId = security.randomId("otp")
-        val firebaseSession = if (config.devAuth) "" else sendViaFirebase(phone, proof)
+        val firebaseSession = sendViaFirebase(phone, proof)
         val doc = OtpDoc(
             sessionId = sessionId,
             phone = phone,
-            codeHash = if (config.devAuth) hash(sessionId, DEV_OTP) else "",
+            codeHash = "",
             purpose = "phone",
             expiresAt = now + config.otpTtlSeconds * 1_000L,
             createdAt = now,
             sendCount = sendCount,
             windowStart = windowStart,
-            provider = if (config.devAuth) MODE_DEV else MODE_FIREBASE,
+            provider = MODE_FIREBASE,
             firebaseSession = firebaseSession,
         )
         col.deleteMany(eq("phone", phone))
         col.insertOne(doc)
         return OtpSessionResponse(
             sessionId = sessionId,
-            devOtp = DEV_OTP.takeIf { config.devAuth },
             expiresInSec = config.otpTtlSeconds,
             resendAfterSec = config.otpResendCooldownSeconds,
             maskedPhone = mask(phone),
@@ -234,8 +229,6 @@ class OtpService(
     private fun mask(phone: String) = if (phone.length >= 4) "******" + phone.takeLast(4) else phone
 
     companion object {
-        const val DEV_OTP = "123456"
-        const val MODE_DEV = "dev"
         const val MODE_FIREBASE = "firebase"
         private const val HOUR_SECS = 3_600
         private const val OTP_LENGTH = 6

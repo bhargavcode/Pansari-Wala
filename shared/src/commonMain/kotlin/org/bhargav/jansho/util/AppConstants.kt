@@ -152,7 +152,6 @@ object AppConstants {
     const val PRINTER_SETTINGS_KEY: String = "pref_printer_settings"
     const val PRINT_SAMPLE_LABEL_LIMIT: Int = 3
 
-    const val DEV_OTP: String = "123456"
     const val DELIVERY_OTP_LENGTH: Int = 4
     const val PUBLIC_ORDER_CODE_LENGTH: Int = 8
     const val REPORT_PAGE_SIZE: Int = 20
@@ -212,6 +211,7 @@ object AppConstants {
     const val APP_STORE_USER_URL: String = "https://apps.apple.com/app/id000000000"
     const val APP_STORE_DELIVERY_URL: String = "https://apps.apple.com/app/id000000001"
     const val S3_BUCKET: String = "jansho-assets"
+    const val S3_BUCKET_DEV: String = "pansariwala-assets"
     const val S3_REGION: String = "ap-south-1"
     object S3Prefix {
         const val MASTER_PRODUCT_IMAGES: String = "master/product-images/"

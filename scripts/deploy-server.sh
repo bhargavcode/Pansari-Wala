@@ -36,7 +36,15 @@ if ! ssh "${SSH_OPTS[@]}" -o BatchMode=yes "${EC2_USER}@${EC2_HOST}" "true"; the
 fi
 
 # Upsert app secrets passed from CI into the systemd EnvironmentFile (values never hit the command line or logs).
-SYNC_ENV_KEYS=(CASHFREE_APP_ID CASHFREE_SECRET_KEY CASHFREE_ENV PUBLIC_API_BASE_URL)
+if [[ -z "${S3_BUCKET:-}" ]]; then
+  if [[ "${EC2_DEPLOY_PATH}" == *jansho-dev* || "${EC2_SERVICE_NAME}" == *dev* ]]; then
+    S3_BUCKET="pansariwala-assets"
+  else
+    S3_BUCKET="jansho-assets"
+  fi
+fi
+AUTH_DEV_MODE=false
+SYNC_ENV_KEYS=(CASHFREE_APP_ID CASHFREE_SECRET_KEY CASHFREE_ENV PUBLIC_API_BASE_URL S3_BUCKET AUTH_DEV_MODE)
 REMOTE_ENV="${EC2_DEPLOY_PATH%/}/env"
 ENV_UPDATES="$(mktemp)"
 trap 'rm -f "$ENV_UPDATES"' EXIT

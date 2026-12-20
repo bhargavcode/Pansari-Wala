@@ -90,6 +90,40 @@ class S3AssetStorage(private val config: ServerConfig) : AssetStorage {
         }
     }
 
+    override fun delete(key: String) {
+        val session = credentials.current() ?: error("S3 credentials unavailable")
+        val amzDate = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+            .withZone(ZoneOffset.UTC)
+            .format(Instant.now())
+        val dateStamp = amzDate.take(8)
+        val payloadHash = sha256Hex(ByteArray(0))
+        val canonicalUri = "/" + key.split('/').joinToString("/") { uriEncode(it) }
+        val headers = sortedMapOf(
+            "host" to host,
+            "x-amz-content-sha256" to payloadHash,
+            "x-amz-date" to amzDate,
+        )
+        session.sessionToken?.takeIf { it.isNotBlank() }?.let { headers["x-amz-security-token"] = it }
+        val canonicalHeaders = headers.entries.joinToString("") { (name, value) -> "$name:$value\n" }
+        val signedHeaders = headers.keys.joinToString(";")
+        val canonicalRequest = "DELETE\n$canonicalUri\n\n$canonicalHeaders\n$signedHeaders\n$payloadHash"
+        val credentialScope = "$dateStamp/$region/s3/aws4_request"
+        val stringToSign = "AWS4-HMAC-SHA256\n$amzDate\n$credentialScope\n${sha256Hex(canonicalRequest.toByteArray())}"
+        val signature = hmacHex(signingKey(dateStamp, session.secretAccessKey), stringToSign)
+        val auth =
+            "AWS4-HMAC-SHA256 Credential=${session.accessKeyId}/$credentialScope, SignedHeaders=$signedHeaders, Signature=$signature"
+        val builder = HttpRequest.newBuilder()
+            .uri(URI.create("$virtualHostedBase$canonicalUri"))
+            .header("x-amz-content-sha256", payloadHash)
+            .header("x-amz-date", amzDate)
+            .header("Authorization", auth)
+        session.sessionToken?.takeIf { it.isNotBlank() }?.let { builder.header("x-amz-security-token", it) }
+        val response = http.send(builder.DELETE().build(), HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() !in 200..299 && response.statusCode() != 404) {
+            error("S3 delete failed (${response.statusCode()}): ${response.body().take(200)}")
+        }
+    }
+
     /** Encode one S3 path segment (SigV4); keep unreserved chars. */
     private fun uriEncode(value: String): String = buildString(value.length * 2) {
         for (ch in value) {

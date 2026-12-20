@@ -4,7 +4,8 @@
 #
 # Usage:
 #   export AWS_REGION=ap-south-1
-#   export S3_BUCKET=jansho-assets
+#   export S3_BUCKET=jansho-assets          # prod
+#   export S3_BUCKET=pansariwala-assets    # dev
 #   bash scripts/setup-s3-bucket.sh
 set -euo pipefail
 

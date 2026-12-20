@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.auth.Credentials
 import org.bhargav.jansho.domain.model.Order
 import org.bhargav.jansho.domain.model.ItemSale
@@ -16,7 +15,6 @@ import org.bhargav.jansho.domain.model.Product
 import org.bhargav.jansho.domain.model.SalesSnapshot
 import org.bhargav.jansho.domain.model.ShopProductFilter
 import org.bhargav.jansho.domain.model.ShopUser
-import org.bhargav.jansho.util.AppClock
 
 /**
  * Pure-Kotlin fallback store for platforms without Room (js/wasm). Mirrors the
@@ -38,12 +36,6 @@ class InMemoryShopRepository : ShopRepository {
     override suspend fun ensureSeeded() {
         mutex.withLock {
             if (seeded) return
-            SeedData.users().forEach { seed ->
-                users[seed.user.username] = seed.user to seed.passwordHash
-            }
-            val products = SeedData.products()
-            productsFlow.value = products
-            ordersFlow.value = SeedData.orders(AppClock.nowMillis(), products)
             seeded = true
         }
     }
