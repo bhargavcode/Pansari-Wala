@@ -163,7 +163,7 @@ fun App(
 
     val homeReached by NotificationPromptGate.homeReached.collectAsStateWithLifecycle()
     LaunchedEffect(product, homeReached) {
-        // POS has no phone/OTP onboarding; consumer + partner apps ask only once on their home screen.
+        // Consumer + partner apps ask only once on their home screen.
         if (product != AppProduct.POS && !homeReached) return@LaunchedEffect
         showNotificationRationale = !preferences.isNotificationPromptShown() &&
             notifications.needsPermissionPrompt()

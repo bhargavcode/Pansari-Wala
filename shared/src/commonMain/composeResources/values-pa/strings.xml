@@ -327,8 +327,14 @@
     <string name="action_hide">ਲੁਕਾਓ</string>
     <string name="walk_in">ਵਾਕ-ਇਨ</string>
     <string name="shopkeeper_fallback">ਦੁਕਾਨਦਾਰ</string>
-    <string name="login_welcome">ਵਾਪਸੀ ਤੇ ਸਵਾਗਤ ਹੈ</string>
-    <string name="login_subtitle">ਆਪਣੀ ਦੁਕਾਨ ਜਾਰੀ ਰੱਖਣ ਲਈ ਸਾਈਨ ਇਨ ਕਰੋ</string>
+    <string name="login_welcome">ਸਵਾਗਤ ਹੈ</string>
+    <string name="login_subtitle">ਆਪਣਾ ਮੋਬਾਈਲ ਨੰਬਰ ਦਰਜ ਕਰੋ। ਸਾਈਨ ਇਨ ਲਈ OTP ਭੇਜਿਆ ਜਾਵੇਗਾ।</string>
+    <string name="login_phone">ਮੋਬਾਈਲ ਨੰਬਰ</string>
+    <string name="login_send_otp">OTP ਭੇਜੋ</string>
+    <string name="login_sign_in_as">ਇਸ ਤਰ੍ਹਾਂ ਸਾਈਨ ਇਨ</string>
+    <string name="login_as_master">ਮਾਸਟਰ ਵਜੋਂ</string>
+    <string name="login_as_pos">PoS ਯੂਜ਼ਰ ਵਜੋਂ</string>
+    <string name="login_proceed">ਅੱਗੇ ਵਧੋ</string>
     <string name="login_username">ਯੂਜ਼ਰਨੇਮ</string>
     <string name="login_password">ਪਾਸਵਰਡ</string>
     <string name="login_forgot_password">ਪਾਸਵਰਡ ਭੁੱਲ ਗਏ?</string>

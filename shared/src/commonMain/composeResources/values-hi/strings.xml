@@ -327,8 +327,14 @@
     <string name="action_hide">छिपाएँ</string>
     <string name="walk_in">वॉक-इन</string>
     <string name="shopkeeper_fallback">दुकानदार</string>
-    <string name="login_welcome">वापसी पर स्वागत है</string>
-    <string name="login_subtitle">अपनी दुकान जारी रखने के लिए साइन इन करें</string>
+    <string name="login_welcome">स्वागत है</string>
+    <string name="login_subtitle">अपना मोबाइल नंबर डालें। साइन इन के लिए OTP भेजा जाएगा।</string>
+    <string name="login_phone">मोबाइल नंबर</string>
+    <string name="login_send_otp">OTP भेजें</string>
+    <string name="login_sign_in_as">इस रूप में साइन इन</string>
+    <string name="login_as_master">मास्टर के रूप में</string>
+    <string name="login_as_pos">PoS यूज़र के रूप में</string>
+    <string name="login_proceed">आगे बढ़ें</string>
     <string name="login_username">उपयोगकर्ता नाम</string>
     <string name="login_password">पासवर्ड</string>
     <string name="login_forgot_password">पासवर्ड भूल गए?</string>

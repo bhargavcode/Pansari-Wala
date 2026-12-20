@@ -27,6 +27,8 @@ interface JanshoApi {
 
     suspend fun shopLogin(username: String, password: String): TokenResponse
     suspend fun posLogin(username: String, password: String, allowMaster: Boolean): PosLoginResponse
+    suspend fun verifyPosPhoneOtp(phone: String, otp: String, sessionId: String?): PosPhoneOtpStatus
+    suspend fun selectPosPhoneRole(ticket: String, role: String): TokenResponse
     suspend fun startPosMasterOtp(request: PosMasterOtpStartRequest): PosMasterOtpChallengeDto
     suspend fun resendPosMasterOtp(request: PosMasterOtpResendRequest): PosMasterOtpChallengeDto
     suspend fun verifyPosMasterOtp(challengeId: String, otp: String): TokenResponse

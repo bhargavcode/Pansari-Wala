@@ -105,6 +105,14 @@ object AppConstants {
     const val GOOGLE_PLACES_AUTOCOMPLETE_URL: String = "https://maps.googleapis.com/maps/api/place/autocomplete/json"
     const val GOOGLE_PLACES_DETAILS_URL: String = "https://maps.googleapis.com/maps/api/place/details/json"
     const val GOOGLE_GEOCODE_URL: String = "https://maps.googleapis.com/maps/api/geocode/json"
+    const val NOMINATIM_SEARCH_URL: String = "https://nominatim.openstreetmap.org/search"
+    const val NOMINATIM_REVERSE_URL: String = "https://nominatim.openstreetmap.org/reverse"
+    const val NOMINATIM_LOOKUP_URL: String = "https://nominatim.openstreetmap.org/lookup"
+    const val NOMINATIM_USER_AGENT: String = "Jansho/1.0 (https://jansho.com)"
+    const val NOMINATIM_PLACE_PREFIX: String = "nom:"
+    const val PHOTON_SEARCH_URL: String = "https://photon.komoot.io/api/"
+    const val PHOTON_REVERSE_URL: String = "https://photon.komoot.io/reverse"
+    const val INDIA_PHOTON_BBOX: String = "68.1,6.5,97.4,35.7"
     const val PLACE_SEARCH_DEBOUNCE_MS: Long = 350L
     /** Must not exceed the server's MAX_RATING_REPLY. */
     const val RATING_COMMENT_MAX_CHARS: Int = 500
@@ -331,8 +339,6 @@ object AppConstants {
         const val PROFILE_COMPLETE: String = "pref_profile_complete"
         /** POS login screen: master credentials allowed after a shop miss. Default on. */
         const val POS_MASTER_LOGIN: String = "pref_pos_master_login"
-        const val MASTER_ENABLE_TAPS: Int = 10
-        const val MASTER_ENABLE_WINDOW_MS: Long = 3_000L
         const val NOTIFY_OFFERS: String = "pref_notify_offers"
         const val NOTIFY_DELIVERY: String = "pref_notify_delivery"
         const val SHOP_UPI_ID: String = "pref_shop_upi_id"

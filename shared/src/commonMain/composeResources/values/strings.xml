@@ -332,8 +332,14 @@
     <string name="shopkeeper_fallback">Shopkeeper</string>
 
     <!-- Login -->
-    <string name="login_welcome">Welcome back</string>
-    <string name="login_subtitle">Sign in to continue to your shop</string>
+    <string name="login_welcome">Welcome</string>
+    <string name="login_subtitle">Enter your mobile number. We will send an OTP to sign you in.</string>
+    <string name="login_phone">Mobile number</string>
+    <string name="login_send_otp">Send OTP</string>
+    <string name="login_sign_in_as">Sign-in As</string>
+    <string name="login_as_master">As Master</string>
+    <string name="login_as_pos">As PoS User</string>
+    <string name="login_proceed">Proceed</string>
     <string name="login_username">Username</string>
     <string name="login_password">Password</string>
     <string name="login_forgot_password">Forgot password?</string>

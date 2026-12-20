@@ -1,5 +1,6 @@
 package org.bhargav.jansho.master
 
+import org.bhargav.jansho.designsystem.BarcodeField
 import org.bhargav.jansho.designsystem.DropdownOption
 import org.bhargav.jansho.designsystem.MultiSelectDropdown
 import org.bhargav.jansho.designsystem.appDialogProperties
@@ -724,7 +725,12 @@ private fun ShopProductDialog(
                     OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.field_name)) }, singleLine = true, modifier = Modifier.width(280.dp))
                     OutlinedTextField(nameHi, { nameHi = it }, label = { Text(stringResource(Res.string.field_name_hi)) }, singleLine = true, modifier = Modifier.width(280.dp))
                     OutlinedTextField(brand, { brand = it }, label = { Text(stringResource(Res.string.inv_label_brand)) }, singleLine = true, modifier = Modifier.width(280.dp))
-                    OutlinedTextField(barcode, { barcode = it }, label = { Text(stringResource(Res.string.field_barcode)) }, singleLine = true, modifier = Modifier.width(280.dp))
+                    BarcodeField(
+                        value = barcode,
+                        onValueChange = { barcode = it },
+                        label = stringResource(Res.string.field_barcode),
+                        modifier = Modifier.width(280.dp),
+                    )
                     QtyField(price, stringResource(Res.string.field_selling_price)) { price = it }
                     QtyField(cost, stringResource(Res.string.field_cost_price)) { cost = it }
                     QtyField(threshold, stringResource(Res.string.field_low_stock_at)) { threshold = it }
