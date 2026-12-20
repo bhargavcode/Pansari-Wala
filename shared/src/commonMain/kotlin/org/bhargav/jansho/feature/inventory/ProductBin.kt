@@ -1,5 +1,6 @@
 package org.bhargav.jansho.feature.inventory
 
+import org.bhargav.jansho.util.AppConstants
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.designsystem.AppAlertDialog
 import org.bhargav.jansho.designsystem.JanshoScreen
 import org.bhargav.jansho.domain.model.Product
@@ -126,7 +126,7 @@ class DeletedProductsViewModel(
     private val preferences: AppPreferences,
 ) : ViewModel() {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val products: StateFlow<List<Product>?> = flow { emit(preferences.getShopId() ?: SeedData.DEMO_SHOP_ID) }
+    val products: StateFlow<List<Product>?> = flow { emit(preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID) }
         .flatMapLatest { shopId -> shopRepository.observeDeletedProducts(shopId) }
         .map<List<Product>, List<Product>?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

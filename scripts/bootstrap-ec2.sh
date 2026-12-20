@@ -26,7 +26,7 @@ if [[ "$MODE" == "dev" ]]; then
   SERVICE_NAME="${SERVICE_NAME:-jansho-dev-server}"
   PORT="${PORT:-8080}"
   APP_ENV_VALUE=dev
-  AUTH_DEV_MODE=true
+  AUTH_DEV_MODE=false
   PUBLIC_URL="https://dev.api.jansho.com"
   CASHFREE_ENV_VALUE=sandbox
   FIREBASE_PROJECT="jansho-dev"

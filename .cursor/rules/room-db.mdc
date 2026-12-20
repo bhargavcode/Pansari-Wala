@@ -1,6 +1,6 @@
 ---
 description: Room KMP DB conventions — only when editing DB/seed files
-globs: shared/**/data/db/**/*.kt,shared/**/data/seed/**/*.kt,shared/build.gradle.kts
+globs: shared/**/data/db/**/*.kt,shared/build.gradle.kts
 alwaysApply: false
 ---
 
@@ -8,7 +8,7 @@ alwaysApply: false
 
 - Entities/DAOs/DB in `nonWebMain`; builders in androidMain/iosMain.
 - `ShopRepository` is the shared façade; web uses `InMemoryShopRepository`.
-- Seed via `SeedData`; `ensureSeeded` inserts users once and upserts missing products only.
+- `ensureSeeded` is a no-op; shops and catalog come from the server.
 - Keep indexes on shopId/barcode/category/createdAt for dashboard queries.
 - Schema export under `shared/schemas/`; bump `version` on breaking entity changes.
 - KSP: `kspAndroid`, `kspIosArm64`, `kspIosSimulatorArm64`.

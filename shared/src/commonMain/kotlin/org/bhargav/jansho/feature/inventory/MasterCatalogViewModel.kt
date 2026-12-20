@@ -22,7 +22,6 @@ import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.api.toModel
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Product
 import org.bhargav.jansho.domain.model.ProductCategory
 import org.bhargav.jansho.domain.model.ProductUnit
@@ -87,13 +86,13 @@ class MasterCatalogViewModel(
     val uiState: StateFlow<MasterCatalogUiState> = _uiState.asStateFlow()
 
     private val searchText = MutableStateFlow("")
-    private var shopId: String = SeedData.DEMO_SHOP_ID
+    private var shopId: String = AppConstants.DEMO_SHOP_ID
     private var nextPage = 0
     private var pageJob: Job? = null
 
     init {
         viewModelScope.launch {
-            shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             taxonomyStore.load(customAppLocale)
             val taxonomy = taxonomyStore.taxonomy.value
             _uiState.update {

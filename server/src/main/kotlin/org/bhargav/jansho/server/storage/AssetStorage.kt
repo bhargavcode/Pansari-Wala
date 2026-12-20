@@ -13,6 +13,8 @@ interface AssetStorage {
 
     fun put(key: String, bytes: ByteArray, contentType: String)
 
+    fun delete(key: String)
+
     fun publicUrl(key: String): String
 
     /** URL prefixes this backend has served objects under; used to turn inbound URLs back into keys. */

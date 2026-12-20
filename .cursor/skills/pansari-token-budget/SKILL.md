@@ -24,7 +24,6 @@ description: >-
 
 ## Never load into context
 - `**/build/**`, `.gradle/`, binary fonts, Room schema JSON dumps unless migrating
-- Full `SeedData.kt` unless seed aliases/products change
 - Entire `OrderEditorScreen.kt` when only ViewModel logic changes
 
 ## Response template

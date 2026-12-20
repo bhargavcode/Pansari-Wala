@@ -77,7 +77,7 @@ class Security(
 
     fun verifier() = JWT.require(algorithm).withIssuer(config.jwtIssuer).build()
 
-    fun randomOtp(): String = if (config.devAuth) "123456" else (100000 + random.nextInt(900000)).toString()
+    fun randomOtp(): String = (100000 + random.nextInt(900000)).toString()
 
     fun deliveryOtp(): String = (1000 + random.nextInt(9000)).toString()
 
@@ -102,7 +102,7 @@ class Security(
         return MessageDigest.isEqual(a, b)
     }
 
-    fun razorpayKeyId(): String = config.razorpayKeyId.ifBlank { "rzp_test_dev" }
+    fun razorpayKeyId(): String = config.razorpayKeyId
 
     fun verifyRazorpaySignature(orderId: String, paymentId: String, signature: String): Boolean {
         if (!config.paymentsEnabled) {

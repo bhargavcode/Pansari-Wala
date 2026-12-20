@@ -203,7 +203,7 @@ class SubscriptionService(
         return SubscriptionCheckoutDto(
             razorpayOrderId = orderId,
             amountPaise = amountPaise,
-            keyId = config.razorpayKeyId.ifBlank { "rzp_test_dev" },
+            keyId = config.razorpayKeyId,
             planId = plan.id,
             period = body.period,
         )

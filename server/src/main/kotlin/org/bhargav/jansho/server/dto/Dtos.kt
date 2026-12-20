@@ -66,7 +66,7 @@ data class OtpRequest(
     val androidCertSha1: String? = null,
 )
 
-/** Tells clients which app proof `/auth/otp/request` needs. [mode] is `dev` or `firebase`. */
+/** Tells clients which app proof `/auth/otp/request` needs. [mode] is `firebase`. */
 @Serializable
 data class OtpConfigResponse(
     val mode: String,

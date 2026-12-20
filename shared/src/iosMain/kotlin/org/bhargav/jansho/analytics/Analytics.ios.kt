@@ -2,7 +2,7 @@ package org.bhargav.jansho.analytics
 
 private class IosAnalytics : Analytics {
     override fun log(event: AnalyticsEvent) {
-        println("Analytics event=${event.name} params=${event.params}")
+        // Ready to swap for a platform analytics SDK.
     }
 }
 

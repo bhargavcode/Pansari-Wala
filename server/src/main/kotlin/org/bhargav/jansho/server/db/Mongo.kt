@@ -779,14 +779,8 @@ fun connectMongo(config: ServerConfig, security: Security): MongoApp {
     val client = MongoClient.create(settings)
     val db = client.getDatabase(config.mongoDbName)
     ensureIndexes(db)
-    if (db.getCollection<ShopDoc>("shops").countDocuments() == 0L) {
-        seed(db, security, config)
-    }
-
-    bestEffortSeed("demo shop users") { ensureDemoShopUsers(db, security) }
     ensureMasterAdmin(db, security, config)
     bestEffortSeed("shop types") { ensureShopTypes(db) }
-    bestEffortSeed("prototype shops") { ensurePrototypeShops(db) }
     bestEffortSeed("subscription plans") { ensureSubscriptionPlans(db) }
     bestEffortSeed("pack variants") { ensurePackVariants(db) }
     bestEffortSeed("category alignment") { alignCategories(db) }
@@ -841,18 +835,6 @@ private fun ensurePackVariants(db: MongoDatabase) {
 /** Demo/backfill seeding must never keep the API from starting. */
 private inline fun bestEffortSeed(name: String, block: () -> Unit) {
     runCatching(block).onFailure { println("WARN: seeding $name failed: ${it.message}") }
-}
-
-private fun ensureDemoShopUsers(db: MongoDatabase, security: Security) {
-    val users = db.getCollection<ShopUserDoc>("shop_users")
-    listOf(
-        ShopUserDoc("user_owner", "shop_1", "owner", security.hashPassword("1234"), "Owner", "SHOP"),
-        ShopUserDoc("user_cashier", "shop_1", "cashier", security.hashPassword("1234"), "Cashier", "SHOP"),
-    ).forEach { demo ->
-        if (users.find(or(eq("_id", demo.id), eq("username", demo.username))).firstOrNull() == null) {
-            users.insertOne(demo)
-        }
-    }
 }
 
 /** Creates or rotates master admin from ADMIN_USERNAME / ADMIN_PASSWORD. Never hardcodes credentials. */
@@ -925,55 +907,6 @@ private fun builtInShopTypes(): List<ShopTypeDoc> = listOf(
     ShopTypeDoc("OTHER", "Other"),
 )
 
-/** Prototype master-portal shops (ids match mockup table). */
-private fun prototypeAdminShops(): List<ShopDoc> {
-    val joined = 1_687_478_400_000L // 2023-06-23 UTC
-    val hours = listOf(
-        ShopHoursDayDoc("Mon", "09:00", "21:00"),
-        ShopHoursDayDoc("Tue", "09:00", "21:00"),
-        ShopHoursDayDoc("Wed", "09:00", "21:00"),
-        ShopHoursDayDoc("Thu", "09:00", "21:00"),
-        ShopHoursDayDoc("Fri", "09:00", "21:00"),
-        ShopHoursDayDoc("Sat", "10:00", "20:00"),
-        ShopHoursDayDoc("Sun", "10:00", "18:00"),
-    )
-    val features = ShopFeaturesDoc()
-    return listOf(
-        ShopDoc(
-            id = "301", name = "Ermople Shopisg", imageUrl = null, rating = 4.5, ratingCount = 128,
-            lat = 41.0149426, lng = -55.4878477, isOpen = true, active = true, paymentsEnabled = true,
-            discountPercent = 0.0, upiId = "success@razorpay", address = "Location", shopType = "SUPERMARKET",
-            joinedAt = joined, features = features, ownerName = "Ermople Owner", ownerPhone = "+91-9800000301",
-            ownerEmail = "shop301@ermople.com", city = "New York", state = "NY", zip = "10001", country = "USA",
-            registrationNumber = "REG-301", taxId = "TAX-301", operatingHours = hours,
-        ),
-        ShopDoc(
-            id = "302", name = "Ermople Stara", imageUrl = null, rating = 4.5, ratingCount = 96,
-            lat = 41.0150, lng = -55.4880, isOpen = true, active = true, paymentsEnabled = true,
-            discountPercent = 0.0, upiId = "success@razorpay", address = "Location", shopType = "SUPERMARKET",
-            joinedAt = joined, features = features, ownerName = "Stara Owner", ownerPhone = "+91-9800000302",
-            ownerEmail = "shop302@ermople.com", city = "New York", state = "NY", zip = "10002", country = "USA",
-            registrationNumber = "REG-302", taxId = "TAX-302", operatingHours = hours,
-        ),
-        ShopDoc(
-            id = "303", name = "Shop Market", imageUrl = null, rating = 4.5, ratingCount = 74,
-            lat = 41.0160, lng = -55.4890, isOpen = true, active = true, paymentsEnabled = true,
-            discountPercent = 0.0, upiId = "success@razorpay", address = "Location", shopType = "GROCERY",
-            joinedAt = joined, features = features, ownerName = "Market Owner", ownerPhone = "+91-9800000303",
-            ownerEmail = "shop303@ermople.com", city = "New York", state = "NY", zip = "10003", country = "USA",
-            registrationNumber = "REG-303", taxId = "TAX-303", operatingHours = hours,
-        ),
-        ShopDoc(
-            id = "304", name = "Farmfresh Express", imageUrl = null, rating = 4.5, ratingCount = 110,
-            lat = 41.0170, lng = -55.4900, isOpen = true, active = true, paymentsEnabled = true,
-            discountPercent = 0.0, upiId = "success@razorpay", address = "Location", shopType = "BOUTIQUE",
-            joinedAt = joined, features = features, ownerName = "Farm Owner", ownerPhone = "+91-9800000304",
-            ownerEmail = "shop304@ermople.com", city = "New York", state = "NY", zip = "10004", country = "USA",
-            registrationNumber = "REG-304", taxId = "TAX-304", operatingHours = hours,
-        ),
-    )
-}
-
 private fun ensureShopTypes(db: MongoDatabase) {
     val col = db.getCollection<ShopTypeDoc>("master_shop_types")
     val existing = col.find().toList()
@@ -984,15 +917,6 @@ private fun ensureShopTypes(db: MongoDatabase) {
         val seed = DEFAULT_SHOP_TYPE_TRANSLATIONS[doc.id] ?: return@forEach
         val merged = seed + doc.translations
         if (merged != doc.translations) col.updateOne(eq("_id", doc.id), set("translations", merged))
-    }
-}
-
-private fun ensurePrototypeShops(db: MongoDatabase) {
-    val col = db.getCollection<ShopDoc>("shops")
-    prototypeAdminShops().forEach { row ->
-        if (col.find(eq("_id", row.id)).firstOrNull() == null) {
-            col.insertOne(row)
-        }
     }
 }
 
@@ -1126,86 +1050,4 @@ private fun ensureIndexes(db: MongoDatabase) {
         createIndex(Indexes.compoundIndex(Indexes.ascending("reporterId"), Indexes.descending("createdAt")))
         createIndex(Indexes.compoundIndex(Indexes.ascending("status"), Indexes.descending("createdAt")))
     }
-}
-
-private fun seed(db: MongoDatabase, security: Security, config: ServerConfig) {
-    db.getCollection<ShopDoc>("shops").insertMany(
-        prototypeAdminShops() + listOf(
-            ShopDoc("shop_1", "Bhargav Kirana", null, 4.6, 128, 28.6139, 77.2090, true, true, true, 5.0, "success@razorpay", address = "Connaught Place, Delhi", shopType = "GENERAL_STORE", joinedAt = 1_687_478_400_000L),
-            ShopDoc("shop_2", "Laxmi General Store", null, 4.3, 86, 28.6200, 77.2150, true, true, true, 0.0, "success@razorpay", address = "Karol Bagh, Delhi", shopType = "GENERAL_STORE", joinedAt = 1_687_478_400_000L),
-            ShopDoc("shop_3", "Sharma Medical", null, 4.5, 64, 28.6180, 77.2120, true, true, true, 0.0, "success@razorpay", address = "Location", shopType = "MEDICAL_STORE", joinedAt = 1_687_478_400_000L),
-            ShopDoc("shop_4", "Gupta Hardware", null, 4.1, 42, 28.6160, 77.2060, true, true, true, 0.0, "success@razorpay", address = "Location", shopType = "HARDWARE", joinedAt = 1_687_478_400_000L),
-            ShopDoc("shop_5", "Mithai Mahal", null, 4.8, 210, 28.6145, 77.2105, true, true, true, 3.0, "success@razorpay", address = "Location", shopType = "SWEET_SHOP", joinedAt = 1_687_478_400_000L),
-        ),
-    )
-    db.getCollection<ShopUserDoc>("shop_users").insertMany(
-        listOf(
-            ShopUserDoc("user_owner", "shop_1", "owner", security.hashPassword("1234"), "Owner", "SHOP"),
-            ShopUserDoc("user_cashier", "shop_1", "cashier", security.hashPassword("1234"), "Cashier", "SHOP"),
-        ),
-    )
-    ensureMasterAdmin(db, security, config)
-    db.getCollection<CategoryDoc>("master_categories").insertMany(
-        listOf(
-            CategoryDoc("cat_grocery", "General Grocery", shopTypeIds = listOf("GROCERY", "SUPERMARKET", "GENERAL_STORE")),
-            CategoryDoc("cat_spices", "Spices", shopTypeIds = listOf("GROCERY", "SUPERMARKET", "GENERAL_STORE", "ORGANIC")),
-            CategoryDoc("cat_grocery_oil", "Oils", "cat_grocery"),
-            CategoryDoc("cat_spices_std", "Standard Spices", "cat_spices"),
-        ),
-    )
-    data class SeedSku(
-        val id: String, val name: String, val nameHi: String, val cat: String, val price: Double, val alias: String,
-        val others: List<String>,
-    ) {
-        val translations: Map<String, String> get() = mapOf("hi" to nameHi) + listOf("kn", "pa", "mr", "bn").zip(others)
-    }
-    val skus = listOf(
-        SeedSku("mp_chini", "Sugar", "चीनी", "GENERAL_GROCERY", 48.0, "chini", listOf("ಸಕ್ಕರೆ", "ਖੰਡ", "साखर", "চিনি")),
-        SeedSku("mp_aata", "Wheat Flour", "आटा", "GENERAL_GROCERY", 42.0, "aata", listOf("ಗೋಧಿ ಹಿಟ್ಟು", "ਕਣਕ ਦਾ ਆਟਾ", "गव्हाचे पीठ", "গমের আটা")),
-        SeedSku("mp_daal", "Toor Dal", "तूर दाल", "GENERAL_GROCERY", 140.0, "tuar daal", listOf("ತೊಗರಿ ಬೇಳೆ", "ਅਰਹਰ ਦਾਲ", "तूर डाळ", "অড়হর ডাল")),
-        SeedSku("mp_oil", "Mustard Oil", "सरसों तेल", "FORTUNE_BRANDED", 160.0, "sarson tel", listOf("ಸಾಸಿವೆ ಎಣ್ಣೆ", "ਸਰ੍ਹੋਂ ਦਾ ਤੇਲ", "मोहरी तेल", "সরিষার তেল")),
-        SeedSku("mp_haldi", "Turmeric", "हल्दी", "STANDARD_SPICES", 220.0, "haldi", listOf("ಅರಿಶಿನ", "ਹਲਦੀ", "हळद", "হলুদ")),
-        SeedSku("mp_namak", "Salt", "नमक", "GENERAL_GROCERY", 22.0, "namak", listOf("ಉಪ್ಪು", "ਲੂਣ", "मीठ", "লবণ")),
-    )
-    db.getCollection<ShopTypeDoc>("master_shop_types").insertMany(defaultShopTypes())
-    val now = System.currentTimeMillis()
-    db.getCollection<MasterProductDoc>("master_products").insertMany(
-        skus.map {
-            MasterProductDoc(
-                id = it.id,
-                name = it.name,
-                nameHi = it.nameHi,
-                translations = it.translations,
-                categoryId = "cat_grocery",
-                unit = "KG",
-                salePrice = it.price,
-                cost = it.price * 0.85,
-                addedAt = now,
-                sku = it.id.uppercase(),
-            )
-        },
-    )
-    db.getCollection<ProductDoc>("products").insertMany(
-        skus.flatMap { sku ->
-            listOf("shop_1", "shop_2").map { sid ->
-                ProductDoc(
-                    id = "${sid}_${sku.id}",
-                    shopId = sid,
-                    name = sku.name,
-                    nameHi = sku.nameHi,
-                    translations = sku.translations,
-                    category = sku.cat,
-                    unit = "KG",
-                    sellingPrice = sku.price,
-                    costPrice = sku.price * 0.85,
-                    stockQty = 50.0,
-                    lowStockThreshold = 5.0,
-                    voiceAlias = sku.alias,
-                )
-            }
-        },
-    )
-    db.getCollection<OfferDoc>("offers").insertOne(
-        OfferDoc("off_1", "shop_1", "Festival 5% off", "5% off on grocery basket", 5.0),
-    )
 }

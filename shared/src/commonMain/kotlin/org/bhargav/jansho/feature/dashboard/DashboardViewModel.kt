@@ -17,7 +17,6 @@ import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.domain.auth.ShopAccess
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.CategoryStock
 import org.bhargav.jansho.domain.model.categoryBreakdown
 import org.bhargav.jansho.domain.model.OrderStatus
@@ -114,7 +113,7 @@ class DashboardViewModel(
         viewModelScope.launch {
             _uiState.value = AsyncUiState.Loading
             shopRepository.ensureSeeded()
-            val shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            val shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             val name = preferences.getDisplayName().orEmpty()
 
             combine(

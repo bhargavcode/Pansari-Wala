@@ -1,5 +1,6 @@
 package org.bhargav.jansho.feature.order
 
+import org.bhargav.jansho.util.AppConstants
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,7 +10,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Order
 import org.bhargav.jansho.domain.model.OrderStatus
 import org.bhargav.jansho.domain.model.OrderSummary
@@ -28,7 +28,7 @@ fun OrderStatus.isOpenPos(): Boolean = this in OPEN_STATUSES
 
 data class OrdersWorkspaceUiState(
     val loading: Boolean = true,
-    val shopId: String = SeedData.DEMO_SHOP_ID,
+    val shopId: String = AppConstants.DEMO_SHOP_ID,
     val orders: List<OrderSummary> = emptyList(),
     val visibleOrders: List<OrderSummary> = emptyList(),
     val query: String = "",
@@ -58,7 +58,7 @@ class OrdersWorkspaceViewModel(
 
     init {
         viewModelScope.launch {
-            val shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            val shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             _uiState.update { it.copy(shopId = shopId) }
             shopRepository.observeRecentOrders(shopId, ORDERS_WINDOW).collect { orders ->
                 val startOfDay = AppClock.startOfTodayMillis()

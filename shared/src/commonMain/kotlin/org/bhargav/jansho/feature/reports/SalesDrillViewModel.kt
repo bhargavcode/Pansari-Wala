@@ -1,5 +1,6 @@
 package org.bhargav.jansho.feature.reports
 
+import org.bhargav.jansho.util.AppConstants
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,6 @@ import org.bhargav.jansho.api.rethrowIfStructuredCancellation
 import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.ProductCategory
 import org.bhargav.jansho.i18n.UiText
 import org.bhargav.jansho.util.AppClock
@@ -108,7 +108,7 @@ class SalesDrillViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true) }
-            val shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            val shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             val today = Instant.fromEpochMilliseconds(AppClock.nowMillis()).toLocalDateTime(tz).date
             val range = ReportCalculator.range(_state.value.period, today, customFrom, customTo)
             val fromMs = range.fromMs(tz)

@@ -1,5 +1,6 @@
 package org.bhargav.jansho.feature.search
 
+import org.bhargav.jansho.util.AppConstants
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -13,7 +14,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.auth.ShopAccess
 import org.bhargav.jansho.domain.auth.ShopPermission
 import org.bhargav.jansho.domain.model.OrderSummary
@@ -103,7 +103,7 @@ class GlobalSearchViewModel(
 
     init {
         viewModelScope.launch {
-            val shopId = prefs.getShopId() ?: SeedData.DEMO_SHOP_ID
+            val shopId = prefs.getShopId() ?: AppConstants.DEMO_SHOP_ID
             access = prefs.getShopAccess()
             _state.update { it.copy(languageCode = prefs.getUserSettings().language.code) }
             launch { repository.observeProducts(shopId).collect { list -> products = list.filter { it.isActive && !it.isDeleted } } }

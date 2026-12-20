@@ -126,10 +126,10 @@ data class OtpRequest(
     val androidCertSha1: String? = null,
 )
 
-/** Server OTP mode: `dev` (fixed code) or `firebase` (needs app proof from [OtpAppVerifier]). */
+/** Server OTP mode: `firebase` (needs app proof from [OtpAppVerifier]). */
 @Serializable
 data class OtpConfigDto(
-    val mode: String = AppConstants.OTP_MODE_DEV,
+    val mode: String = AppConstants.OTP_MODE_FIREBASE,
     val recaptchaSiteKey: String = "",
     val authDomain: String = "",
 )

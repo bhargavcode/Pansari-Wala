@@ -58,8 +58,8 @@ fun main() {
         "Track: ${config.track} publicApi=${config.publicApiBaseUrl} " +
             "mongoHost=${config.mongoHost} firebase=${config.firebaseProjectId}",
     )
-    if (config.track == "prod" && config.devAuth) {
-        println("WARN: AUTH_DEV_MODE is enabled on production")
+    if (config.devAuth) {
+        println("WARN: AUTH_DEV_MODE is enabled")
     }
     if (config.track == "prod" && config.razorpayKeyId.startsWith("rzp_test")) {
         println("WARN: production is using Razorpay test keys. Update RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in the server env file.")
@@ -78,12 +78,13 @@ fun main() {
     val messages = MessageCatalog(mongo)
     val push = PushService(config, mongo, messages)
     println(if (push.enabled) "Push: FCM HTTP v1 enabled" else "Push: disabled (set FCM_SERVICE_ACCOUNT_FILE or FCM_SERVICE_ACCOUNT_JSON)")
-    val store = AppStore(config, security, mongo, storage, assetRefs, push)
+    val assetJanitor = org.bhargav.jansho.server.storage.AssetJanitor(mongo, storage, assetRefs)
+    val store = AppStore(config, security, mongo, storage, assetRefs, push, assetJanitor)
     val support = SupportService(mongo, assetRefs, push)
-    val credit = org.bhargav.jansho.server.service.CreditService(mongo, assetRefs, store.repayGateway())
+    val credit = org.bhargav.jansho.server.service.CreditService(mongo, assetRefs, store.repayGateway(), assetJanitor)
     store.onRepaymentWebhook = credit::onGatewayWebhook
     val registration = ShopRegistrationService(mongo, security, store, push, SmsGateway(config))
-    val engagement = EngagementService(mongo, push)
+    val engagement = EngagementService(mongo, push, assetJanitor)
     val sponsor = org.bhargav.jansho.server.service.SponsorService(mongo, security)
 
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {

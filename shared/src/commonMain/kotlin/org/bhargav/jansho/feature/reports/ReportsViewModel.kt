@@ -21,7 +21,6 @@ import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
 import org.bhargav.jansho.data.local.staffRoleKey
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.CategoryStock
 import org.bhargav.jansho.domain.model.categoryBreakdown
 import org.bhargav.jansho.domain.model.ItemSale
@@ -92,7 +91,7 @@ class ReportsViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val tz = TimeZone.currentSystemDefault()
-    private var shopId: String = SeedData.DEMO_SHOP_ID
+    private var shopId: String = AppConstants.DEMO_SHOP_ID
     private var customFrom: LocalDate? = null
     private var customTo: LocalDate? = null
 
@@ -110,7 +109,7 @@ class ReportsViewModel(
 
     init {
         viewModelScope.launch {
-            shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             launch { loadInventory() }
             launch { loadRoster() }
             reload()

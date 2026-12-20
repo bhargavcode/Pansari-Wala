@@ -51,6 +51,7 @@ android {
         create("dev") {
             dimension = "track"
             isDefault = true
+            applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
             buildConfigField("String", "API_BASE_URL", "\"https://dev.api.jansho.com\"")
             buildConfigField("String", "APP_TRACK", "\"dev\"")

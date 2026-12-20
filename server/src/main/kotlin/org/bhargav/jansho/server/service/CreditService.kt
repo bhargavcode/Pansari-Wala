@@ -36,6 +36,7 @@ import org.bhargav.jansho.server.dto.RepaymentRequest
 import org.bhargav.jansho.server.payment.CashfreeGateway
 import org.bhargav.jansho.server.payment.PaymentMethod
 import org.bhargav.jansho.server.payment.PaymentMode
+import org.bhargav.jansho.server.storage.AssetJanitor
 import org.bhargav.jansho.server.storage.AssetRefs
 import java.util.UUID
 import kotlin.math.floor
@@ -89,6 +90,7 @@ class CreditService(
     mongo: MongoApp,
     private val assets: AssetRefs,
     private val gateway: RepayGateway,
+    private val assetJanitor: AssetJanitor,
 ) {
     private val borrowerCol = mongo.db.getCollection<BorrowerDoc>("borrowers")
     private val txnCol = mongo.db.getCollection<CreditTxnDoc>("credit_txns")
@@ -273,6 +275,7 @@ class CreditService(
             updatedAt = now,
         )
         borrowerCol.replaceOne(eq("_id", doc.id), doc, ReplaceOptions().upsert(true))
+        assetJanitor.retire(listOf(existing?.photoKey), listOf(photoKey))
         return borrowerDetail(shopId, phone).borrower
     }
 

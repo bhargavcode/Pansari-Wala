@@ -6,7 +6,6 @@ import kotlinx.serialization.json.Json
 import org.bhargav.jansho.api.ProductVariantDto
 import org.bhargav.jansho.api.toDto
 import org.bhargav.jansho.api.toModel
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.auth.Credentials
 import org.bhargav.jansho.domain.model.Order
 import org.bhargav.jansho.domain.model.ItemSale
@@ -22,7 +21,6 @@ import org.bhargav.jansho.domain.model.ShopProductFilter
 import org.bhargav.jansho.domain.model.ProductVariant
 import org.bhargav.jansho.domain.model.SalesSnapshot
 import org.bhargav.jansho.domain.model.ShopUser
-import org.bhargav.jansho.util.AppClock
 import org.bhargav.jansho.util.generateId
 
 private const val SQLITE_MAX_BIND_ARGS = 900
@@ -35,36 +33,7 @@ class RoomShopRepository(
     private val productDao = database.productDao()
     private val orderDao = database.orderDao()
 
-    override suspend fun ensureSeeded() {
-        val products = SeedData.products()
-        if (userDao.count() == 0) {
-            userDao.insertAll(
-                SeedData.users().map {
-                    UserEntity(
-                        id = it.user.id,
-                        username = it.user.username,
-                        passwordHash = it.passwordHash,
-                        displayName = it.user.displayName,
-                        shopId = it.user.shopId,
-                    )
-                },
-            )
-            productDao.upsertAll(products.map { it.toEntity() })
-            val orders = SeedData.orders(AppClock.nowMillis(), products)
-            orderDao.insertOrders(orders.map { it.toEntity().copy(pendingSync = 0) })
-            orders.forEach { order ->
-                orderDao.insertItems(order.items.map { it.toEntity(order.id) })
-            }
-        } else {
-            // Add newly introduced catalog items without resetting stock or
-            // overwriting products edited by the shopkeeper.
-            products.forEach { product ->
-                if (productDao.findById(product.id) == null) {
-                    productDao.upsert(product.toEntity())
-                }
-            }
-        }
-    }
+    override suspend fun ensureSeeded() = Unit
 
     override suspend fun authenticate(username: String, password: String): ShopUser? {
         val entity = userDao.findByUsername(username.trim()) ?: return null

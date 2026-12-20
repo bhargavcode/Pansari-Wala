@@ -25,7 +25,6 @@ import org.bhargav.jansho.api.rethrowIfStructuredCancellation
 import org.bhargav.jansho.api.toApiUiText
 import org.bhargav.jansho.data.db.ShopRepository
 import org.bhargav.jansho.data.local.AppPreferences
-import org.bhargav.jansho.data.seed.SeedData
 import org.bhargav.jansho.domain.model.Product
 import org.bhargav.jansho.domain.model.ProductStatusFilter
 import org.bhargav.jansho.domain.model.ShopProductFilter
@@ -58,7 +57,7 @@ class InventoryListViewModel(
 
     /** Voice / barcode lookup; a pick opens that product like tapping its row. */
     val finder = ProductFinder(speech, viewModelScope) {
-        shopRepository.observeProducts(preferences.getShopId() ?: SeedData.DEMO_SHOP_ID).first()
+        shopRepository.observeProducts(preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID).first()
     }
 
     /** Enter in the search field: a hardware scanner's code, otherwise a name / brand / category search. */
@@ -93,7 +92,7 @@ class InventoryListViewModel(
         }
         viewModelScope.launch {
             shopRepository.ensureSeeded()
-            val shopId = preferences.getShopId() ?: SeedData.DEMO_SHOP_ID
+            val shopId = preferences.getShopId() ?: AppConstants.DEMO_SHOP_ID
             launch {
                 searchText
                     .debounce(AppConstants.INVENTORY_SEARCH_DEBOUNCE_MS)
