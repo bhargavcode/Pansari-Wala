@@ -23,6 +23,7 @@ import org.bhargav.jansho.i18n.UiText
 import org.bhargav.jansho.platform.OtpAppVerifier
 import org.bhargav.jansho.platform.OtpVerificationCancelledException
 import org.bhargav.jansho.platform.mapPhoneAuthError
+import org.bhargav.jansho.util.AppClock
 import org.bhargav.jansho.util.AppConstants
 import org.bhargav.jansho.generated.resources.Res
 import org.bhargav.jansho.generated.resources.error_invalid_credentials
@@ -39,7 +40,7 @@ data class LoginUiState(
     val isPasswordVisible: Boolean = false,
     val showForgotPassword: Boolean = false,
     val notice: UiText? = null,
-    val masterLoginEnabled: Boolean = true,
+    val masterLoginEnabled: Boolean = false,
     val masterOtp: Boolean = false,
     val otpCode: String = "",
     val maskedPhone: String = "",
@@ -68,6 +69,7 @@ class LoginViewModel(
 
     private var challengeId: String = ""
     private var countdown: Job? = null
+    private val blankTaps = ArrayDeque<Long>()
 
     init {
         viewModelScope.launch {
@@ -87,10 +89,18 @@ class LoginViewModel(
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
-    fun onMasterLoginEnabledChange(enabled: Boolean) {
+    fun onBlankSpaceTap() {
+        if (_uiState.value.masterLoginEnabled || _uiState.value.masterOtp) return
+        val now = AppClock.nowMillis()
+        blankTaps.addLast(now)
+        while (blankTaps.isNotEmpty() && now - blankTaps.first() > AppConstants.Prefs.MASTER_ENABLE_WINDOW_MS) {
+            blankTaps.removeFirst()
+        }
+        if (blankTaps.size < AppConstants.Prefs.MASTER_ENABLE_TAPS) return
+        blankTaps.clear()
         viewModelScope.launch {
-            preferences.setPosMasterLoginEnabled(enabled)
-            _uiState.update { it.copy(masterLoginEnabled = enabled, errorMessage = null) }
+            preferences.setPosMasterLoginEnabled(true)
+            _uiState.update { it.copy(masterLoginEnabled = true, errorMessage = null) }
         }
     }
 

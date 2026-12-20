@@ -41,8 +41,6 @@ import androidx.compose.ui.unit.dp
 import org.bhargav.jansho.settings.CustomTheme
 import org.bhargav.jansho.settings.ThemeMode
 import org.bhargav.jansho.util.AppConstants
-import org.bhargav.jansho.webStorageGet
-import org.bhargav.jansho.webStorageSet
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.bhargav.jansho.generated.resources.Res
@@ -67,20 +65,20 @@ class MasterThemeState(mode: ThemeMode, accent: CustomTheme) {
 
     fun updateMode(value: ThemeMode) {
         mode = value
-        webStorageSet(AppConstants.MasterWeb.THEME_MODE_KEY, value.name)
+        masterKvSet(AppConstants.MasterWeb.THEME_MODE_KEY, value.name)
     }
 
     fun updateAccent(value: CustomTheme) {
         accent = value
-        webStorageSet(AppConstants.MasterWeb.CUSTOM_THEME_KEY, value.name)
+        masterKvSet(AppConstants.MasterWeb.CUSTOM_THEME_KEY, value.name)
     }
 }
 
 @Composable
 fun rememberMasterThemeState(): MasterThemeState = remember {
     MasterThemeState(
-        ThemeMode.fromName(webStorageGet(AppConstants.MasterWeb.THEME_MODE_KEY)),
-        CustomTheme.fromName(webStorageGet(AppConstants.MasterWeb.CUSTOM_THEME_KEY)),
+        ThemeMode.fromName(masterKvGet(AppConstants.MasterWeb.THEME_MODE_KEY)),
+        CustomTheme.fromName(masterKvGet(AppConstants.MasterWeb.CUSTOM_THEME_KEY)),
     )
 }
 

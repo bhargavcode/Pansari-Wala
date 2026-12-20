@@ -566,17 +566,25 @@ internal suspend fun uploadMasterImageOrNull(
     prefix: String,
     onUploadStart: () -> Unit = {},
 ): String? {
-    val picked = pickWebImageFile() ?: return null
+    val picked = pickMasterFile() ?: return null
     onUploadStart()
     return uploadPicked(api, token, prefix, picked)
 }
 
 private suspend fun uploadMasterImage(api: MasterApi, token: String, prefix: String): String {
-    val picked = pickWebImageFile() ?: error("No file selected")
+    val picked = pickMasterFile() ?: error("No file selected")
     return uploadPicked(api, token, prefix, picked)
 }
 
-private suspend fun uploadPicked(api: MasterApi, token: String, prefix: String, picked: WebPickedFile): String {
+private data class MasterPickedFile(val bytes: ByteArray, val mimeType: String, val name: String)
+
+private suspend fun pickMasterFile(): MasterPickedFile? {
+    val picked = org.koin.mp.KoinPlatform.getKoin().get<org.bhargav.jansho.platform.ImagePicker>().pickImage()
+        ?: return null
+    return MasterPickedFile(picked.bytes, picked.mimeType, picked.displayName)
+}
+
+private suspend fun uploadPicked(api: MasterApi, token: String, prefix: String, picked: MasterPickedFile): String {
     val mime = picked.mimeType.lowercase()
     require(
         mime.contains("png") || mime.contains("jpeg") || mime.contains("jpg") || mime.contains("webp"),

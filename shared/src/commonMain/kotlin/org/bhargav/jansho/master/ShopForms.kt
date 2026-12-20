@@ -303,7 +303,6 @@ internal fun ShopEditorScreen(
                     // Column 1 — image + general + type
                     MasterSectionCard(modifier = Modifier.widthIn(min = 260.dp)) {
                         val uploadFailed = stringResource(Res.string.master_upload_failed)
-                        val unsupportedImage = stringResource(Res.string.master_upload_unsupported_image)
                         val pickImage: () -> Unit = {
                             if (!uploadingImage) {
                                 scope.launch {
@@ -314,7 +313,7 @@ internal fun ShopEditorScreen(
                                     }
                                         .onSuccess { url -> if (url != null) imageUrl = url }
                                         .onFailure {
-                                            onStatus(if (it is WebImageDecodeException) unsupportedImage else it.message ?: uploadFailed)
+                                            onStatus(it.message ?: uploadFailed)
                                         }
                                     uploadingImage = false
                                 }

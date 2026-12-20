@@ -95,7 +95,7 @@ class AppPreferences(
     suspend fun getRole(): String? = store.getString(Keys.role)
 
     suspend fun isPosMasterLoginEnabled(): Boolean =
-        store.getString(AppConstants.Prefs.POS_MASTER_LOGIN).toBooleanPref(default = true)
+        store.getString(AppConstants.Prefs.POS_MASTER_LOGIN).toBooleanPref(default = false)
 
     suspend fun setPosMasterLoginEnabled(enabled: Boolean) {
         store.putStrings(mapOf(AppConstants.Prefs.POS_MASTER_LOGIN to enabled.toString()))
