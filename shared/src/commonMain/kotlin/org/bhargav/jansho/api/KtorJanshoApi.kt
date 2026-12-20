@@ -190,6 +190,36 @@ class KtorJanshoApi(
             setBody(ShopLoginRequest(username, password, platform.takeIf { it == AppConstants.Support.PLATFORM_WEB }))
         }.body()
 
+    override suspend fun posLogin(username: String, password: String, allowMaster: Boolean): PosLoginResponse =
+        client.post("auth/pos/login") {
+            val platform = org.bhargav.jansho.platform.appBuildInfo().platform
+            setBody(
+                PosLoginRequest(
+                    username,
+                    password,
+                    allowMaster,
+                    platform.takeIf { it == AppConstants.Support.PLATFORM_WEB },
+                ),
+            )
+        }.body()
+
+    override suspend fun startPosMasterOtp(request: PosMasterOtpStartRequest): PosMasterOtpChallengeDto =
+        client.post("auth/pos/master/start") {
+            otpTimeout()
+            setBody(request)
+        }.body()
+
+    override suspend fun resendPosMasterOtp(request: PosMasterOtpResendRequest): PosMasterOtpChallengeDto =
+        client.post("auth/pos/master/resend") {
+            otpTimeout()
+            setBody(request)
+        }.body()
+
+    override suspend fun verifyPosMasterOtp(challengeId: String, otp: String): TokenResponse =
+        client.post("auth/pos/master/verify") {
+            setBody(PosMasterOtpVerifyRequest(challengeId, otp))
+        }.body()
+
     override suspend fun loginWithFirebase(idToken: String): TokenResponse =
         client.post("auth/user/firebase") { setBody(FirebaseAuthRequest(idToken)) }.body()
 

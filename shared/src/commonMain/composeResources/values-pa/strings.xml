@@ -2325,6 +2325,14 @@
     <string name="bin_banner_message">%1$s ਨੂੰ ਮਿਟਾਇਆ। ਵਾਪਸ ਲਿਆਉਣ ਤੱਕ ਇਹ ਸੂਚੀ ਅਤੇ ਗਾਹਕਾਂ ਤੋਂ ਲੁਕਿਆ ਹੈ।</string>
     <string name="login_register_prompt">ਨਵੇਂ ਦੁਕਾਨ ਮਾਲਕ?</string>
     <string name="login_register_shop">ਆਪਣੀ ਦੁਕਾਨ ਰਜਿਸਟਰ ਕਰੋ</string>
+    <string name="login_master_enabled">ਮਾਸਟਰ ਲਾਗਇਨ ਚਾਲੂ ਹੈ</string>
+    <string name="login_master_disable">ਮਾਸਟਰ ਲਾਗਇਨ ਬੰਦ ਕਰੋ</string>
+    <string name="login_master_enable">ਮਾਸਟਰ ਲਾਗਇਨ ਚਾਲੂ ਕਰੋ</string>
+    <string name="login_master_otp_title">ਮਾਸਟਰ ਲਾਗਇਨ</string>
+    <string name="login_master_otp_submit">ਤਸਦੀਕ ਕਰੋ ਅਤੇ ਮਾਸਟਰ ਖੋਲ੍ਹੋ</string>
+    <string name="login_master_otp_cancel">ਸਾਈਨ ਇਨ ਤੇ ਵਾਪਸ ਜਾਓ</string>
+    <string name="error_master_login_unavailable">ਮਾਸਟਰ ਲਾਗਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ</string>
+    <string name="master_home_title">ਮਾਸਟਰ</string>
     <string name="error_login_locked">ਬਹੁਤ ਸਾਰੀਆਂ ਗਲਤ ਕੋਸ਼ਿਸ਼ਾਂ। %1$d ਮਿੰਟ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
     <string name="notify_registration_reminder_title">ਆਪਣੀ ਦੁਕਾਨ ਦੀ ਰਜਿਸਟ੍ਰੇਸ਼ਨ ਪੂਰੀ ਕਰੋ</string>
     <string name="notify_registration_reminder_body">ਤੁਸੀਂ ਲਗਭਗ ਪਹੁੰਚ ਗਏ ਹੋ। ਜਿੱਥੇ ਛੱਡਿਆ ਸੀ ਉੱਥੋਂ ਜਾਰੀ ਰੱਖੋ ਅਤੇ ਵੇਚਣਾ ਸ਼ੁਰੂ ਕਰੋ।</string>

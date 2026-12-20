@@ -94,6 +94,13 @@ class AppPreferences(
 
     suspend fun getRole(): String? = store.getString(Keys.role)
 
+    suspend fun isPosMasterLoginEnabled(): Boolean =
+        store.getString(AppConstants.Prefs.POS_MASTER_LOGIN).toBooleanPref(default = true)
+
+    suspend fun setPosMasterLoginEnabled(enabled: Boolean) {
+        store.putStrings(mapOf(AppConstants.Prefs.POS_MASTER_LOGIN to enabled.toString()))
+    }
+
     suspend fun getSearchRadiusKm(): Double =
         store.getString(Keys.searchRadiusKm)?.toDoubleOrNull()
             ?: org.bhargav.jansho.util.AppConstants.DEFAULT_SEARCH_RADIUS_KM

@@ -2325,6 +2325,14 @@
     <string name="bin_banner_message">%1$s को हटाया गया। वापस लाने तक यह सूची और ग्राहकों से छिपा है।</string>
     <string name="login_register_prompt">नए दुकान मालिक?</string>
     <string name="login_register_shop">अपनी दुकान रजिस्टर करें</string>
+    <string name="login_master_enabled">मास्टर लॉगिन चालू है</string>
+    <string name="login_master_disable">मास्टर लॉगिन बंद करें</string>
+    <string name="login_master_enable">मास्टर लॉगिन चालू करें</string>
+    <string name="login_master_otp_title">मास्टर लॉगिन</string>
+    <string name="login_master_otp_submit">सत्यापित करें और मास्टर खोलें</string>
+    <string name="login_master_otp_cancel">साइन इन पर वापस जाएँ</string>
+    <string name="error_master_login_unavailable">मास्टर लॉगिन उपलब्ध नहीं है</string>
+    <string name="master_home_title">मास्टर</string>
     <string name="error_login_locked">बहुत सारे गलत प्रयास। %1$d मिनट बाद फिर कोशिश करें।</string>
     <string name="notify_registration_reminder_title">अपनी दुकान का रजिस्ट्रेशन पूरा करें</string>
     <string name="notify_registration_reminder_body">आप लगभग पहुंच गए हैं। जहां छोड़ा था वहीं से शुरू करें और बेचना शुरू करें।</string>

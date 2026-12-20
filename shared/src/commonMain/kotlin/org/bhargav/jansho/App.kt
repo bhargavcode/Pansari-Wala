@@ -148,7 +148,9 @@ fun App(
 
     LaunchedEffect(product) {
         notifications.ensureChannels()
-        if (product == AppProduct.POS) orderSync.start()
+        if (product == AppProduct.POS && preferences.getRole() != org.bhargav.jansho.util.AppConstants.Roles.ADMIN) {
+            orderSync.start()
+        }
         when (product) {
             AppProduct.DELIVERY -> coroutineScope {
                 locationTracker.restore()

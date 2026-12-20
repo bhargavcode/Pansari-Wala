@@ -35,6 +35,7 @@ import org.bhargav.jansho.generated.resources.splash_step_preparing_data
 fun SplashScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToHome: () -> Unit,
+    onNavigateToMaster: () -> Unit = onNavigateToHome,
     onNavigateToLanguage: () -> Unit = onNavigateToLogin,
     onNavigateToCompleteProfile: () -> Unit = onNavigateToLogin,
     viewModel: SplashViewModel = koinViewModel(),
@@ -48,6 +49,7 @@ fun SplashScreen(
             SplashDestination.Login -> onNavigateToLogin()
             SplashDestination.SelectLanguage -> onNavigateToLanguage()
             SplashDestination.Home -> onNavigateToHome()
+            SplashDestination.MasterHome -> onNavigateToMaster()
             SplashDestination.CompleteProfile -> onNavigateToCompleteProfile()
             null -> Unit
         }

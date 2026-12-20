@@ -26,6 +26,10 @@ interface JanshoApi {
     suspend fun saveDeviceLanguage(deviceId: String, language: String)
 
     suspend fun shopLogin(username: String, password: String): TokenResponse
+    suspend fun posLogin(username: String, password: String, allowMaster: Boolean): PosLoginResponse
+    suspend fun startPosMasterOtp(request: PosMasterOtpStartRequest): PosMasterOtpChallengeDto
+    suspend fun resendPosMasterOtp(request: PosMasterOtpResendRequest): PosMasterOtpChallengeDto
+    suspend fun verifyPosMasterOtp(challengeId: String, otp: String): TokenResponse
     suspend fun loginWithFirebase(idToken: String): TokenResponse
     suspend fun requestOtp(request: OtpRequest): OtpSessionResponse
     suspend fun otpConfig(): OtpConfigDto

@@ -27,6 +27,7 @@ import org.bson.Document
 import org.bson.conversions.Bson
 import org.bhargav.jansho.server.ServerConfig
 import org.bhargav.jansho.server.db.AdminUserDoc
+import org.bhargav.jansho.server.db.MasterLoginChallengeDoc
 import org.bhargav.jansho.server.db.CategoryDoc
 import org.bhargav.jansho.server.db.CategoryPriorityDoc
 import org.bhargav.jansho.server.dto.CategoryTranslationRequest
@@ -161,6 +162,8 @@ import org.bhargav.jansho.server.dto.SyncPushRequest
 import org.bhargav.jansho.server.dto.SyncPushResponse
 import org.bhargav.jansho.server.dto.SyncOrdersPage
 import org.bhargav.jansho.server.dto.ShopPaymentInfoDto
+import org.bhargav.jansho.server.dto.PosLoginResponse
+import org.bhargav.jansho.server.dto.PosMasterOtpChallengeDto
 import org.bhargav.jansho.server.dto.TokenResponse
 import org.bhargav.jansho.server.dto.TxnDto
 import org.bhargav.jansho.server.dto.UploadResultDto
@@ -260,6 +263,8 @@ private const val MAX_PAYOUT_NOTE = 200
 private const val MIN_ADMIN_PASSWORD = 6
 private const val LOGIN_SCOPE_SHOP = "shop"
 private const val LOGIN_SCOPE_ADMIN = "admin"
+private const val POS_LOGIN_SHOP = "SHOP"
+private const val POS_LOGIN_MASTER_PROOF = "MASTER_PROOF_REQUIRED"
 private const val APP_TOKEN_TTL_SECONDS = 7L * 24 * 60 * 60
 /** Browser sessions (master console, POS web) are shorter-lived than the native apps. */
 private const val WEB_TOKEN_TTL_SECONDS = 12L * 60 * 60
@@ -326,6 +331,7 @@ class AppStore(
     private val otp = OtpService(config, security, otpCol)
     private val loginGuard = org.bhargav.jansho.server.security.LoginGuard()
     private val adminUserCol = mongo.db.getCollection<AdminUserDoc>("admin_users")
+    private val masterLoginChallengeCol = mongo.db.getCollection<MasterLoginChallengeDoc>("master_login_challenges")
     private val shopVisitCol = mongo.db.getCollection<ShopVisitDoc>("shop_visits")
     private val platformSettingsCol = mongo.db.getCollection<PlatformSettingsDoc>("platform_settings")
     private val deviceLanguageCol = mongo.db.getCollection<org.bhargav.jansho.server.db.DeviceLanguageDoc>("device_languages")
@@ -398,6 +404,137 @@ class AppStore(
         loginGuard.onSuccess(LOGIN_SCOPE_ADMIN, key)
         val token = security.issueJwt(row.id, "ADMIN", displayName = "Admin", ttlSeconds = WEB_TOKEN_TTL_SECONDS)
         return TokenResponse(token, null, "ADMIN", row.id, null, "Admin")
+    }
+
+    /**
+     * POS sign-in: shop users first. Master is tried only when no shop login owns [username]
+     * and the device left master login enabled. A matching master password never returns a JWT
+     * here — the client must complete OTP sent to `auth_contact`.
+     */
+    fun posLogin(
+        username: String,
+        password: String,
+        allowMaster: Boolean,
+        clientIp: String? = null,
+        webClient: Boolean = false,
+    ): PosLoginResponse {
+        val key = username.trim()
+        require(key.isNotEmpty() && password.isNotBlank()) { "Username and password are required" }
+        if (findShopUser(key) != null) {
+            return PosLoginResponse(kind = POS_LOGIN_SHOP, token = shopLogin(key, password, clientIp, webClient))
+        }
+        if (!allowMaster) {
+            loginGuard.check(LOGIN_SCOPE_SHOP, key, clientIp)
+            loginGuard.onFailure(LOGIN_SCOPE_SHOP, key, clientIp)
+            error("Invalid credentials")
+        }
+        loginGuard.check(LOGIN_SCOPE_ADMIN, key, clientIp)
+        val admin = runCatching { requireMasterPassword(key, password) }
+            .onFailure { loginGuard.onFailure(LOGIN_SCOPE_ADMIN, key, clientIp) }
+            .getOrThrow()
+        masterAuthPhone(admin)
+        return PosLoginResponse(kind = POS_LOGIN_MASTER_PROOF)
+    }
+
+    fun startPosMasterOtp(
+        username: String,
+        password: String,
+        clientIp: String?,
+        proof: OtpAppProof,
+    ): PosMasterOtpChallengeDto {
+        val key = username.trim()
+        require(key.isNotEmpty() && password.isNotBlank()) { "Username and password are required" }
+        if (findShopUser(key) != null) error("Invalid credentials")
+        loginGuard.check(LOGIN_SCOPE_ADMIN, key, clientIp)
+        val admin = runCatching { requireMasterPassword(key, password) }
+            .onFailure { loginGuard.onFailure(LOGIN_SCOPE_ADMIN, key, clientIp) }
+            .getOrThrow()
+        val phone = masterAuthPhone(admin)
+        val otpSession = otp.request(phone, clientIp, proof)
+        val now = System.currentTimeMillis()
+        val challengeId = security.randomId("mlc")
+        masterLoginChallengeCol.deleteMany(eq("adminId", admin.id))
+        masterLoginChallengeCol.insertOne(
+            MasterLoginChallengeDoc(
+                id = challengeId,
+                adminId = admin.id,
+                phone = phone,
+                otpSessionId = otpSession.sessionId,
+                expiresAt = now + otpSession.expiresInSec * 1_000L,
+                createdAt = now,
+            ),
+        )
+        return PosMasterOtpChallengeDto(
+            challengeId = challengeId,
+            sessionId = otpSession.sessionId,
+            maskedPhone = otpSession.maskedPhone,
+            expiresInSec = otpSession.expiresInSec,
+            resendAfterSec = otpSession.resendAfterSec,
+        )
+    }
+
+    fun resendPosMasterOtp(challengeId: String, clientIp: String?, proof: OtpAppProof): PosMasterOtpChallengeDto {
+        val challenge = requireOpenMasterChallenge(challengeId)
+        val otpSession = otp.request(challenge.phone, clientIp, proof)
+        val now = System.currentTimeMillis()
+        masterLoginChallengeCol.replaceOne(
+            eq("_id", challenge.id),
+            challenge.copy(
+                otpSessionId = otpSession.sessionId,
+                expiresAt = now + otpSession.expiresInSec * 1_000L,
+            ),
+        )
+        return PosMasterOtpChallengeDto(
+            challengeId = challenge.id,
+            sessionId = otpSession.sessionId,
+            maskedPhone = otpSession.maskedPhone,
+            expiresInSec = otpSession.expiresInSec,
+            resendAfterSec = otpSession.resendAfterSec,
+        )
+    }
+
+    fun verifyPosMasterOtp(challengeId: String, code: String): TokenResponse {
+        val challenge = requireOpenMasterChallenge(challengeId)
+        val phone = otp.verify(challenge.phone, code, challenge.otpSessionId)
+        require(phone == challenge.phone) { "Invalid credentials" }
+        masterLoginChallengeCol.deleteOne(eq("_id", challenge.id))
+        val admin = adminUserCol.find(eq("_id", challenge.adminId)).firstOrNull() ?: error("Invalid credentials")
+        loginGuard.onSuccess(LOGIN_SCOPE_ADMIN, admin.username)
+        val token = security.issueJwt(admin.id, "ADMIN", displayName = "Admin", ttlSeconds = WEB_TOKEN_TTL_SECONDS)
+        return TokenResponse(token, null, "ADMIN", admin.id, null, "Admin")
+    }
+
+    private fun findShopUser(username: String) =
+        shopUserCol.find(eq("username", username)).firstOrNull()
+            ?: shopUserCol.find(eq("username", username.lowercase())).firstOrNull()
+            ?: shopUserCol.find(usernameFilter(username)).firstOrNull()
+
+    private fun requireMasterPassword(username: String, password: String): AdminUserDoc {
+        val found = adminUserCol.find(eq("username", username)).firstOrNull()
+            ?: adminUserCol.find(usernameFilter(username)).firstOrNull()
+            ?: error("Invalid credentials")
+        verifyAndMigratePassword(found.passwordHash, password) { hash ->
+            adminUserCol.updateOne(eq("_id", found.id), set("passwordHash", hash))
+        }
+        return found
+    }
+
+    private fun masterAuthPhone(admin: AdminUserDoc): String {
+        val phone = Security.normalizePhone(admin.authContact)
+        require(phone.length == 10) { "Master login is not available" }
+        return phone
+    }
+
+    private fun requireOpenMasterChallenge(challengeId: String): MasterLoginChallengeDoc {
+        val id = challengeId.trim()
+        require(id.isNotEmpty()) { "Invalid credentials" }
+        val challenge = masterLoginChallengeCol.find(eq("_id", id)).firstOrNull()
+            ?: error("No active OTP. Please request a new one")
+        if (challenge.expiresAt < System.currentTimeMillis()) {
+            masterLoginChallengeCol.deleteOne(eq("_id", challenge.id))
+            error("OTP expired. Please request a new one")
+        }
+        return challenge
     }
 
     fun changeAdminPassword(adminId: String, currentPassword: String, newPassword: String) {
