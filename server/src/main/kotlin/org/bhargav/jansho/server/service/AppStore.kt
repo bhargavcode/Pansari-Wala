@@ -420,20 +420,20 @@ class AppStore(
     ): PosLoginResponse {
         val key = username.trim()
         require(key.isNotEmpty() && password.isNotBlank()) { "Username and password are required" }
+        if (allowMaster) {
+            loginGuard.check(LOGIN_SCOPE_ADMIN, key, clientIp)
+            val admin = runCatching { requireMasterPassword(key, password) }
+                .onFailure { loginGuard.onFailure(LOGIN_SCOPE_ADMIN, key, clientIp) }
+                .getOrThrow()
+            masterAuthPhone(admin)
+            return PosLoginResponse(kind = POS_LOGIN_MASTER_PROOF)
+        }
         if (findShopUser(key) != null) {
             return PosLoginResponse(kind = POS_LOGIN_SHOP, token = shopLogin(key, password, clientIp, webClient))
         }
-        if (!allowMaster) {
-            loginGuard.check(LOGIN_SCOPE_SHOP, key, clientIp)
-            loginGuard.onFailure(LOGIN_SCOPE_SHOP, key, clientIp)
-            error("Invalid credentials")
-        }
-        loginGuard.check(LOGIN_SCOPE_ADMIN, key, clientIp)
-        val admin = runCatching { requireMasterPassword(key, password) }
-            .onFailure { loginGuard.onFailure(LOGIN_SCOPE_ADMIN, key, clientIp) }
-            .getOrThrow()
-        masterAuthPhone(admin)
-        return PosLoginResponse(kind = POS_LOGIN_MASTER_PROOF)
+        loginGuard.check(LOGIN_SCOPE_SHOP, key, clientIp)
+        loginGuard.onFailure(LOGIN_SCOPE_SHOP, key, clientIp)
+        error("Invalid credentials")
     }
 
     fun startPosMasterOtp(
@@ -444,7 +444,6 @@ class AppStore(
     ): PosMasterOtpChallengeDto {
         val key = username.trim()
         require(key.isNotEmpty() && password.isNotBlank()) { "Username and password are required" }
-        if (findShopUser(key) != null) error("Invalid credentials")
         loginGuard.check(LOGIN_SCOPE_ADMIN, key, clientIp)
         val admin = runCatching { requireMasterPassword(key, password) }
             .onFailure { loginGuard.onFailure(LOGIN_SCOPE_ADMIN, key, clientIp) }

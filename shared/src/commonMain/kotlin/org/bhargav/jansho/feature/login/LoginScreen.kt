@@ -1,6 +1,8 @@
 package org.bhargav.jansho.feature.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import org.bhargav.jansho.designsystem.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,8 +58,6 @@ import org.bhargav.jansho.generated.resources.login_password
 import org.bhargav.jansho.generated.resources.login_sign_in
 import org.bhargav.jansho.generated.resources.login_subtitle
 import org.bhargav.jansho.generated.resources.login_username
-import org.bhargav.jansho.generated.resources.login_master_disable
-import org.bhargav.jansho.generated.resources.login_master_enable
 import org.bhargav.jansho.generated.resources.login_master_enabled
 import org.bhargav.jansho.util.AppConstants
 import org.bhargav.jansho.generated.resources.login_master_otp_cancel
@@ -105,7 +104,22 @@ fun LoginScreen(
             onDone = viewModel::onPasswordReset,
         )
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(uiState.masterLoginEnabled, uiState.masterOtp) {
+                detectTapGestures { viewModel.onBlankSpaceTap() }
+            },
+    ) {
+        if (uiState.masterLoginEnabled) {
+            Text(
+                text = stringResource(Res.string.login_master_enabled),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+            )
+        }
         val widthClass = when {
             maxWidth < 600.dp -> WindowWidthClass.Compact
             maxWidth < 840.dp -> WindowWidthClass.Medium
@@ -201,35 +215,6 @@ private fun LoginFormColumn(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
             )
-
-            if (uiState.masterLoginEnabled) {
-                Text(
-                    text = stringResource(Res.string.login_master_enabled),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(
-                        if (uiState.masterLoginEnabled) Res.string.login_master_disable
-                        else Res.string.login_master_enable,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                Switch(
-                    checked = uiState.masterLoginEnabled,
-                    onCheckedChange = viewModel::onMasterLoginEnabledChange,
-                    enabled = !uiState.isLoading && !uiState.masterOtp,
-                )
-            }
 
             if (uiState.masterOtp) {
                 Text(

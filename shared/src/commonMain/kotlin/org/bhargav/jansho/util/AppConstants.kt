@@ -331,6 +331,8 @@ object AppConstants {
         const val PROFILE_COMPLETE: String = "pref_profile_complete"
         /** POS login screen: master credentials allowed after a shop miss. Default on. */
         const val POS_MASTER_LOGIN: String = "pref_pos_master_login"
+        const val MASTER_ENABLE_TAPS: Int = 10
+        const val MASTER_ENABLE_WINDOW_MS: Long = 3_000L
         const val NOTIFY_OFFERS: String = "pref_notify_offers"
         const val NOTIFY_DELIVERY: String = "pref_notify_delivery"
         const val SHOP_UPI_ID: String = "pref_shop_upi_id"

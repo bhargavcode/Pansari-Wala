@@ -233,7 +233,7 @@ internal fun ProductsListScreen(token: String, onNavigate: (MasterDest) -> Unit,
     var subcategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf<SheetImportUiState?>(null) }
-    var sheetFile by remember { mutableStateOf<WebPickedFile?>(null) }
+    var sheetFile by remember { mutableStateOf<org.bhargav.jansho.platform.PickedDocument?>(null) }
     var translating by remember { mutableStateOf<ProductDto?>(null) }
     var deleting by remember { mutableStateOf<ProductDto?>(null) }
     fun refresh() { reload++ }
@@ -312,7 +312,9 @@ internal fun ProductsListScreen(token: String, onNavigate: (MasterDest) -> Unit,
             onExport = { busy { uriHandler.openUri(api.productsExportUrl(token)) } },
             onPickFile = {
                 scope.launch {
-                    sheetFile = pickWebFile(AppConstants.ProductSheet.PICKER_EXTENSIONS, AppConstants.ProductSheet.MIME_XLSX)
+                    sheetFile = org.koin.mp.KoinPlatform.getKoin()
+                        .get<org.bhargav.jansho.platform.DocumentPicker>()
+                        .pickDocument(AppConstants.ProductSheet.PICKER_MIME_TYPES, AppConstants.ProductSheet.PICKER_EXTENSIONS)
                         ?: return@launch
                     upload(dryRun = true)
                 }

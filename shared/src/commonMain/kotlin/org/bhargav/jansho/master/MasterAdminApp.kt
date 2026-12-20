@@ -93,7 +93,6 @@ import kotlinx.coroutines.launch
 import org.bhargav.jansho.util.AppClock
 import org.bhargav.jansho.designsystem.AdaptivePane
 import org.bhargav.jansho.designsystem.WindowWidthClass
-import org.bhargav.jansho.navigateToLanding
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -101,12 +100,6 @@ import org.bhargav.jansho.platform.BrowserBackBridge
 import org.bhargav.jansho.platform.WebExitGuard
 import org.bhargav.jansho.theme.JanshoTheme
 import org.bhargav.jansho.util.AppConstants
-import org.bhargav.jansho.webSessionGet
-import org.bhargav.jansho.webSessionRemove
-import org.bhargav.jansho.webSessionSet
-import org.bhargav.jansho.webStorageGet
-import org.bhargav.jansho.webStorageRemove
-import org.bhargav.jansho.webStorageSet
 import org.bhargav.jansho.generated.resources.master_login_required
 import org.bhargav.jansho.generated.resources.master_network_error
 import org.bhargav.jansho.generated.resources.master_session_expired
@@ -134,18 +127,26 @@ import org.bhargav.jansho.generated.resources.master_remember_me
 import org.bhargav.jansho.generated.resources.master_request_access
 
 @Composable
-fun MasterAdminApp() {
+fun MasterAdminApp(
+    sessionToken: String? = null,
+    onLeave: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val tokenKey = AppConstants.MasterWeb.TOKEN_STORAGE_KEY
-    val storedToken = remember { webStorageGet(tokenKey) ?: webSessionGet(tokenKey) }
+    val storedToken = remember { sessionToken ?: masterKvGet(tokenKey) ?: masterSessionGet(tokenKey) }
     val storedExpired = remember {
         storedToken != null && MasterSession.isExpired(storedToken, AppClock.nowMillis())
     }
     var token by remember { mutableStateOf(storedToken.takeUnless { storedExpired }) }
     var sessionExpired by remember { mutableStateOf(storedExpired) }
     fun clearSession() {
-        webStorageRemove(tokenKey)
-        webSessionRemove(tokenKey)
+        masterKvRemove(tokenKey)
+        masterSessionRemove(tokenKey)
         token = null
+        onLeave?.invoke()
+    }
+    fun leave() {
+        onLeave?.invoke() ?: leaveMasterSite()
     }
     LaunchedEffect(Unit) {
         if (storedExpired) clearSession()
@@ -172,20 +173,22 @@ fun MasterAdminApp() {
     }
     CompositionLocalProvider(LocalMasterTheme provides themeState) {
     JanshoTheme(darkTheme = dark, customTheme = themeState.accent) {
+        androidx.compose.foundation.layout.Box(modifier) {
         BrowserBackBridge()
         WebExitGuard()
         if (token.isNullOrBlank()) {
             MasterLoginScreen(
                 sessionExpired = sessionExpired,
+                onLeave = ::leave,
                 onLoggedIn = { access, rememberMe, username ->
                     if (rememberMe) {
-                        webStorageSet(tokenKey, access)
-                        webSessionRemove(tokenKey)
-                        webStorageSet(AppConstants.MasterWeb.REMEMBER_USER_KEY, username)
+                        masterKvSet(tokenKey, access)
+                        masterSessionRemove(tokenKey)
+                        masterKvSet(AppConstants.MasterWeb.REMEMBER_USER_KEY, username)
                     } else {
-                        webStorageRemove(tokenKey)
-                        webSessionSet(tokenKey, access)
-                        webStorageRemove(AppConstants.MasterWeb.REMEMBER_USER_KEY)
+                        masterKvRemove(tokenKey)
+                        masterSessionSet(tokenKey, access)
+                        masterKvRemove(AppConstants.MasterWeb.REMEMBER_USER_KEY)
                     }
                     sessionExpired = false
                     token = access
@@ -193,19 +196,24 @@ fun MasterAdminApp() {
             )
         } else {
             key(token) {
-                MasterShell(token = token!!, onLogout = ::clearSession)
+                MasterShell(token = token!!, onLogout = ::clearSession, onLeave = ::leave)
             }
+        }
         }
     }
     }
 }
 
 @Composable
-private fun MasterLoginScreen(sessionExpired: Boolean, onLoggedIn: (String, Boolean, String) -> Unit) {
+private fun MasterLoginScreen(
+    sessionExpired: Boolean,
+    onLeave: () -> Unit,
+    onLoggedIn: (String, Boolean, String) -> Unit,
+) {
     val api = remember { MasterApi() }
     val scope = rememberCoroutineScope()
     var username by rememberSaveable {
-        mutableStateOf(webStorageGet(AppConstants.MasterWeb.REMEMBER_USER_KEY).orEmpty())
+        mutableStateOf(masterKvGet(AppConstants.MasterWeb.REMEMBER_USER_KEY).orEmpty())
     }
     var password by rememberSaveable { mutableStateOf("") }
     var rememberMe by rememberSaveable { mutableStateOf(username.isNotBlank()) }
@@ -310,7 +318,7 @@ private fun MasterLoginScreen(sessionExpired: Boolean, onLoggedIn: (String, Bool
                         Text(stringResource(Res.string.master_request_access))
                     }
                 }
-                OutlinedButton(onClick = ::navigateToLanding, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(Res.string.master_back_to_site))
                 }
             }
@@ -319,7 +327,7 @@ private fun MasterLoginScreen(sessionExpired: Boolean, onLoggedIn: (String, Bool
 }
 
 @Composable
-private fun MasterShell(token: String, onLogout: () -> Unit) {
+private fun MasterShell(token: String, onLogout: () -> Unit, onLeave: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val backStack = remember { mutableStateListOf<MasterDest>(MasterDest.Dashboard) }
@@ -362,6 +370,7 @@ private fun MasterShell(token: String, onLogout: () -> Unit) {
                         current = dest,
                         onNavigate = ::go,
                         onLogout = onLogout,
+                        onLeave = onLeave,
                         modifier = Modifier.width(AppConstants.MasterWeb.SIDEBAR_WIDTH_DP.dp).fillMaxHeight(),
                     )
                 }
@@ -390,6 +399,7 @@ private fun MasterShell(token: String, onLogout: () -> Unit) {
                                 current = dest,
                                 onNavigate = ::go,
                                 onLogout = onLogout,
+                                onLeave = onLeave,
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
                             )
                         }
@@ -415,6 +425,7 @@ private fun MasterSidebar(
     current: MasterDest,
     onNavigate: (MasterDest) -> Unit,
     onLogout: () -> Unit,
+    onLeave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(
@@ -461,7 +472,7 @@ private fun MasterSidebar(
                 NavItem(stringResource(label), icon, selected, onClick = { onNavigate(target) })
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            NavItem(stringResource(Res.string.master_back_to_site), Icons.Default.Public, false, ::navigateToLanding)
+            NavItem(stringResource(Res.string.master_back_to_site), Icons.Default.Public, false, onLeave)
             NavItem(
                 stringResource(Res.string.master_nav_logout),
                 Icons.AutoMirrored.Filled.Logout,
