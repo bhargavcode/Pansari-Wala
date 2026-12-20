@@ -2325,6 +2325,14 @@
     <string name="bin_banner_message">%1$s তারিখে মুছে ফেলা হয়েছে। ফিরিয়ে না আনা পর্যন্ত এটি তালিকা ও গ্রাহকদের থেকে লুকানো।</string>
     <string name="login_register_prompt">নতুন দোকান মালিক?</string>
     <string name="login_register_shop">আপনার দোকান নিবন্ধন করুন</string>
+    <string name="login_master_enabled">মাস্টার লগইন চালু আছে</string>
+    <string name="login_master_disable">মাস্টার লগইন বন্ধ করুন</string>
+    <string name="login_master_enable">মাস্টার লগইন চালু করুন</string>
+    <string name="login_master_otp_title">মাস্টার লগইন</string>
+    <string name="login_master_otp_submit">যাচাই করে মাস্টার খুলুন</string>
+    <string name="login_master_otp_cancel">সাইন ইনে ফিরে যান</string>
+    <string name="error_master_login_unavailable">মাস্টার লগইন উপলব্ধ নয়</string>
+    <string name="master_home_title">মাস্টার</string>
     <string name="error_login_locked">অনেকবার ভুল চেষ্টা। %1$d মিনিট পরে আবার চেষ্টা করুন।</string>
     <string name="notify_registration_reminder_title">আপনার দোকানের নিবন্ধন সম্পূর্ণ করুন</string>
     <string name="notify_registration_reminder_body">আপনি প্রায় পৌঁছে গেছেন। যেখানে থেমেছিলেন সেখান থেকে শুরু করে বিক্রি শুরু করুন।</string>

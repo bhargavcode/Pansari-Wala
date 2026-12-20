@@ -22,6 +22,9 @@ sealed interface AppRoute : NavKey {
     data object Dashboard : AppRoute
 
     @Serializable
+    data object MasterHome : AppRoute
+
+    @Serializable
     data object Settings : AppRoute
 
     @Serializable
@@ -107,6 +110,7 @@ fun AppRoute.screenName(): String = when (this) {
     AppRoute.Login -> "login"
     AppRoute.SelectLanguage -> "select_language"
     AppRoute.Dashboard -> "dashboard"
+    AppRoute.MasterHome -> "master_home"
     AppRoute.Settings -> "settings"
     is AppRoute.AddEditInventory -> "add_edit_inventory"
     is AppRoute.InventoryList -> "inventory_list"

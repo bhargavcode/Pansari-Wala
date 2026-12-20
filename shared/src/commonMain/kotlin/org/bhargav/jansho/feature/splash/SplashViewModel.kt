@@ -17,6 +17,7 @@ sealed interface SplashDestination {
     data object Login : SplashDestination
     data object SelectLanguage : SplashDestination
     data object Home : SplashDestination
+    data object MasterHome : SplashDestination
     /** Signed in but registration (profile setup) was never finished. */
     data object CompleteProfile : SplashDestination
 }
@@ -71,6 +72,8 @@ class SplashViewModel(
             }
             _step.value = SplashStep.LOADING_PROFILE
             val next = when {
+                home && product == org.bhargav.jansho.product.AppProduct.POS &&
+                    role == org.bhargav.jansho.util.AppConstants.Roles.ADMIN -> SplashDestination.MasterHome
                 home && product == org.bhargav.jansho.product.AppProduct.USER &&
                     !preferences.isProfileComplete() -> SplashDestination.CompleteProfile
                 home -> SplashDestination.Home

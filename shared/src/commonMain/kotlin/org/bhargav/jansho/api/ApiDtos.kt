@@ -109,6 +109,55 @@ data class ShopLoginRequest(
 )
 
 @Serializable
+data class PosLoginRequest(
+    val username: String,
+    val password: String,
+    val allowMaster: Boolean = false,
+    val client: String? = null,
+)
+
+@Serializable
+data class PosMasterOtpStartRequest(
+    val username: String,
+    val password: String,
+    val playIntegrityToken: String? = null,
+    val recaptchaToken: String? = null,
+    val androidPackage: String? = null,
+    val androidCertSha1: String? = null,
+)
+
+@Serializable
+data class PosMasterOtpResendRequest(
+    val challengeId: String,
+    val playIntegrityToken: String? = null,
+    val recaptchaToken: String? = null,
+    val androidPackage: String? = null,
+    val androidCertSha1: String? = null,
+)
+
+@Serializable
+data class PosMasterOtpVerifyRequest(
+    val challengeId: String,
+    val otp: String,
+)
+
+@Serializable
+data class PosMasterOtpChallengeDto(
+    val challengeId: String,
+    val sessionId: String,
+    val maskedPhone: String,
+    val expiresInSec: Int = 300,
+    val resendAfterSec: Int = 30,
+)
+
+@Serializable
+data class PosLoginResponse(
+    val kind: String,
+    val token: TokenResponse? = null,
+    val challenge: PosMasterOtpChallengeDto? = null,
+)
+
+@Serializable
 data class FirebaseAuthRequest(val idToken: String)
 
 @Serializable

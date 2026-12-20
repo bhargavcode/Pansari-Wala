@@ -43,6 +43,7 @@ import org.bhargav.jansho.feature.register.ShopRegistrationScreen
 import org.bhargav.jansho.feature.inventory.MasterCatalogScreen
 import org.bhargav.jansho.feature.inventory.InventoryProductDetailScreen
 import org.bhargav.jansho.feature.login.LoginScreen
+import org.bhargav.jansho.feature.master.MasterHomeScreen
 import org.bhargav.jansho.feature.order.OrderEditorScreen
 import org.bhargav.jansho.feature.order.OrdersWorkspaceScreen
 import org.bhargav.jansho.feature.printer.PrinterSettingsScreen
@@ -73,6 +74,7 @@ private val navSavedStateConfiguration = SavedStateConfiguration {
             subclass(AppRoute.Login::class, AppRoute.Login.serializer())
             subclass(AppRoute.SelectLanguage::class, AppRoute.SelectLanguage.serializer())
             subclass(AppRoute.Dashboard::class, AppRoute.Dashboard.serializer())
+            subclass(AppRoute.MasterHome::class, AppRoute.MasterHome.serializer())
             subclass(AppRoute.Settings::class, AppRoute.Settings.serializer())
             subclass(AppRoute.AddEditInventory::class, AppRoute.AddEditInventory.serializer())
             subclass(AppRoute.InventoryList::class, AppRoute.InventoryList.serializer())
@@ -246,6 +248,7 @@ fun AppNavGraph(
                             },
                             onNavigateToLanguage = { replaceAll(AppRoute.SelectLanguage) },
                             onNavigateToHome = { replaceAll(AppRoute.Dashboard) },
+                            onNavigateToMaster = { replaceAll(AppRoute.MasterHome) },
                         )
                     }
 
@@ -256,6 +259,7 @@ fun AppNavGraph(
                     AppRoute.Login -> NavEntry(route) {
                         LoginScreen(
                             onLoginSuccess = { replaceAll(AppRoute.Dashboard) },
+                            onMasterLoginSuccess = { replaceAll(AppRoute.MasterHome) },
                             onRegisterShop = { push(AppRoute.RegisterShop) },
                         )
                     }
@@ -282,6 +286,10 @@ fun AppNavGraph(
                             onBack = { pop() },
                             onOpenProduct = { productId -> push(AppRoute.ProductDetail(productId)) },
                         )
+                    }
+
+                    AppRoute.MasterHome -> NavEntry(route) {
+                        MasterHomeScreen(onLoggedOut = { replaceAll(AppRoute.Login) })
                     }
 
                     AppRoute.Dashboard -> NavEntry(route) {

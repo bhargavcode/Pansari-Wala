@@ -2325,6 +2325,14 @@
     <string name="bin_banner_message">%1$s ರಂದು ಅಳಿಸಲಾಗಿದೆ. ಮರುಪಡೆಯುವವರೆಗೆ ಪಟ್ಟಿ ಮತ್ತು ಗ್ರಾಹಕರಿಂದ ಮರೆಯಾಗಿದೆ.</string>
     <string name="login_register_prompt">ಹೊಸ ಅಂಗಡಿ ಮಾಲೀಕರೇ?</string>
     <string name="login_register_shop">ನಿಮ್ಮ ಅಂಗಡಿ ನೋಂದಾಯಿಸಿ</string>
+    <string name="login_master_enabled">ಮಾಸ್ಟರ್ ಲಾಗಿನ್ ಸಕ್ರಿಯವಾಗಿದೆ</string>
+    <string name="login_master_disable">ಮಾಸ್ಟರ್ ಲಾಗಿನ್ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</string>
+    <string name="login_master_enable">ಮಾಸ್ಟರ್ ಲಾಗಿನ್ ಸಕ್ರಿಯಗೊಳಿಸಿ</string>
+    <string name="login_master_otp_title">ಮಾಸ್ಟರ್ ಲಾಗಿನ್</string>
+    <string name="login_master_otp_submit">ಪರಿಶೀಲಿಸಿ ಮಾಸ್ಟರ್ ತೆರೆಯಿರಿ</string>
+    <string name="login_master_otp_cancel">ಸೈನ್ ಇನ್‌ಗೆ ಹಿಂತಿರುಗಿ</string>
+    <string name="error_master_login_unavailable">ಮಾಸ್ಟರ್ ಲಾಗಿನ್ ಲಭ್ಯವಿಲ್ಲ</string>
+    <string name="master_home_title">ಮಾಸ್ಟರ್</string>
     <string name="error_login_locked">ಹಲವು ವಿಫಲ ಪ್ರಯತ್ನಗಳು. %1$d ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="notify_registration_reminder_title">ನಿಮ್ಮ ಅಂಗಡಿ ನೋಂದಣಿ ಪೂರ್ಣಗೊಳಿಸಿ</string>
     <string name="notify_registration_reminder_body">ನೀವು ಬಹುತೇಕ ತಲುಪಿದ್ದೀರಿ. ಬಿಟ್ಟಲ್ಲಿಂದ ಮುಂದುವರಿಸಿ ಮತ್ತು ಮಾರಾಟ ಆರಂಭಿಸಿ.</string>

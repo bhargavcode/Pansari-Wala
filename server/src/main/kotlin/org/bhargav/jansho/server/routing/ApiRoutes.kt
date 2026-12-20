@@ -45,6 +45,10 @@ import org.bhargav.jansho.server.dto.VendorIdRequest
 import kotlinx.io.readByteArray
 import org.bhargav.jansho.server.ServerConfig
 import org.bhargav.jansho.server.dto.AdminLoginRequest
+import org.bhargav.jansho.server.dto.PosLoginRequest
+import org.bhargav.jansho.server.dto.PosMasterOtpResendRequest
+import org.bhargav.jansho.server.dto.PosMasterOtpStartRequest
+import org.bhargav.jansho.server.dto.PosMasterOtpVerifyRequest
 import org.bhargav.jansho.server.dto.ShopCategoryOrderDto
 import org.bhargav.jansho.server.dto.AdminOrderActionRequest
 import org.bhargav.jansho.server.dto.AdminPasswordChange
@@ -188,6 +192,40 @@ fun Route.apiRoutes(
     post("/auth/admin/login") {
         val body = call.receive<AdminLoginRequest>()
         call.respond(store.adminLogin(body.username, body.password, call.clientIp()))
+    }
+    post("/auth/pos/login") {
+        val body = call.receive<PosLoginRequest>()
+        call.respond(
+            store.posLogin(
+                body.username,
+                body.password,
+                body.allowMaster,
+                call.clientIp(),
+                body.client == WEB_CLIENT,
+            ),
+        )
+    }
+    post("/auth/pos/master/start") {
+        val body = call.receive<PosMasterOtpStartRequest>()
+        val proof = OtpAppProof(body.playIntegrityToken, body.recaptchaToken, body.androidPackage, body.androidCertSha1)
+        call.respond(
+            withContext(Dispatchers.IO) {
+                store.startPosMasterOtp(body.username, body.password, call.clientIp(), proof)
+            },
+        )
+    }
+    post("/auth/pos/master/resend") {
+        val body = call.receive<PosMasterOtpResendRequest>()
+        val proof = OtpAppProof(body.playIntegrityToken, body.recaptchaToken, body.androidPackage, body.androidCertSha1)
+        call.respond(
+            withContext(Dispatchers.IO) {
+                store.resendPosMasterOtp(body.challengeId, call.clientIp(), proof)
+            },
+        )
+    }
+    post("/auth/pos/master/verify") {
+        val body = call.receive<PosMasterOtpVerifyRequest>()
+        call.respond(withContext(Dispatchers.IO) { store.verifyPosMasterOtp(body.challengeId, body.otp) })
     }
     post("/uploads/guest") {
         val prefix = (call.request.queryParameters["prefix"] ?: "").trim().trim('/') + "/"

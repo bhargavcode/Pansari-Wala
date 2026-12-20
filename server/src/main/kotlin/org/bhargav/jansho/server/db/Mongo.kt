@@ -711,6 +711,19 @@ data class AdminUserDoc(
     @SerialName("_id") val id: String,
     val username: String,
     val passwordHash: String,
+    /** Mobile that receives the POS master-login OTP. Never returned to clients. */
+    @SerialName("auth_contact") val authContact: String = "",
+)
+
+/** Short-lived POS master OTP challenge. Phone stays on the server. */
+@Serializable
+data class MasterLoginChallengeDoc(
+    @SerialName("_id") val id: String,
+    val adminId: String,
+    val phone: String,
+    val otpSessionId: String,
+    val expiresAt: Long,
+    val createdAt: Long,
 )
 
 /** Latest build seen per signed-in principal and app (`_id = "<app>:<principalId>"`). */
@@ -852,10 +865,12 @@ private fun ensureMasterAdmin(db: MongoDatabase, security: Security, config: Ser
     val hash = security.hashPassword(password)
     val masterId = "admin_1"
     // Prefer rotating the canonical row; fall back to the row that already owns this username.
-    val targetId = admins.find(eq("username", username)).firstOrNull()?.id ?: masterId
+    val existing = admins.find(eq("username", username)).firstOrNull()
+        ?: admins.find(eq("_id", masterId)).firstOrNull()
+    val targetId = existing?.id ?: masterId
     admins.replaceOne(
         eq("_id", targetId),
-        AdminUserDoc(targetId, username, hash),
+        AdminUserDoc(targetId, username, hash, existing?.authContact.orEmpty()),
         ReplaceOptions().upsert(true),
     )
     // Drop legacy default login and any other rows colliding on username.
@@ -992,6 +1007,8 @@ private fun ensureIndexes(db: MongoDatabase) {
     db.getCollection<OtpDoc>("otp_challenges").createIndex(Indexes.ascending("phone"))
     db.getCollection<AdminUserDoc>("admin_users")
         .createIndex(Indexes.ascending("username"), IndexOptions().unique(true))
+    db.getCollection<MasterLoginChallengeDoc>("master_login_challenges")
+        .createIndex(Indexes.ascending("expiresAt"))
     db.getCollection<OrderDoc>("orders").apply {
         createIndex(Indexes.compoundIndex(Indexes.ascending("customerId"), Indexes.descending("createdAt")))
         createIndex(Indexes.compoundIndex(Indexes.ascending("shopId"), Indexes.ascending("channel"), Indexes.descending("createdAt")))

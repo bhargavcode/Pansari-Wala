@@ -2389,6 +2389,14 @@
     <string name="bin_banner_message">Deleted on %1$s. It is hidden from your listing and customers until you recover it.</string>
     <string name="login_register_prompt">New shop owner?</string>
     <string name="login_register_shop">Register your shop</string>
+    <string name="login_master_enabled">Master login enabled</string>
+    <string name="login_master_disable">Disable master login</string>
+    <string name="login_master_enable">Enable master login</string>
+    <string name="login_master_otp_title">Master login</string>
+    <string name="login_master_otp_submit">Verify and open master</string>
+    <string name="login_master_otp_cancel">Back to sign in</string>
+    <string name="error_master_login_unavailable">Master login is not available</string>
+    <string name="master_home_title">Master</string>
     <string name="error_login_locked">Too many failed attempts. Try again in %1$d min.</string>
     <string name="notify_registration_reminder_title">Finish registering your shop</string>
     <string name="notify_registration_reminder_body">You are almost there. Pick up where you left off and start selling.</string>

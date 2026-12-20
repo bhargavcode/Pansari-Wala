@@ -329,6 +329,8 @@ object AppConstants {
         const val FCM_TOKEN_USER_ID: String = "pref_fcm_token_user_id"
         const val DEVICE_ID: String = "pref_device_id"
         const val PROFILE_COMPLETE: String = "pref_profile_complete"
+        /** POS login screen: master credentials allowed after a shop miss. Default on. */
+        const val POS_MASTER_LOGIN: String = "pref_pos_master_login"
         const val NOTIFY_OFFERS: String = "pref_notify_offers"
         const val NOTIFY_DELIVERY: String = "pref_notify_delivery"
         const val SHOP_UPI_ID: String = "pref_shop_upi_id"
@@ -589,6 +591,16 @@ object AppConstants {
         const val TOKEN_STORAGE_KEY: String = "master_admin_token"
         const val REMEMBER_USER_KEY: String = "master_admin_username"
         const val LOGIN_PATH: String = "/auth/admin/login"
+        const val PORTAL_PATH: String = "/master"
+        const val DEV_PORTAL_URL: String = "https://dev.api.jansho.com/master"
+        const val PROD_PORTAL_URL: String = "https://jansho.com/master"
+        const val POS_LOGIN_PATH: String = "/auth/pos/login"
+        const val POS_MASTER_START_PATH: String = "/auth/pos/master/start"
+        const val POS_MASTER_RESEND_PATH: String = "/auth/pos/master/resend"
+        const val POS_MASTER_VERIFY_PATH: String = "/auth/pos/master/verify"
+        const val KIND_SHOP: String = "SHOP"
+        const val KIND_MASTER_PROOF: String = "MASTER_PROOF_REQUIRED"
+        const val KIND_MASTER_OTP: String = "MASTER_OTP"
         /** Admin lists can be large; still bounded so the UI never spins forever. */
         const val REQUEST_TIMEOUT_MS: Long = 30_000L
         const val CONNECT_TIMEOUT_MS: Long = 10_000L

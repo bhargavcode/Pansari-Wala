@@ -8,6 +8,8 @@ import org.bhargav.jansho.data.remote.ApiConfig
 import org.bhargav.jansho.data.remote.AuthApi
 import org.bhargav.jansho.domain.auth.AuthRepository
 import org.bhargav.jansho.domain.auth.LoginCredentials
+import org.bhargav.jansho.domain.auth.MasterOtpProof
+import org.bhargav.jansho.domain.auth.PosLoginResult
 import org.bhargav.jansho.domain.auth.Session
 
 class AuthRepositoryImpl(
@@ -53,6 +55,24 @@ class AuthRepositoryImpl(
             )
         }
     }
+
+    override suspend fun posLogin(credentials: LoginCredentials, allowMaster: Boolean): Result<PosLoginResult> =
+        login(credentials).map { PosLoginResult.SignedIn(it) }
+
+    override suspend fun startMasterOtp(
+        credentials: LoginCredentials,
+        proof: MasterOtpProof,
+    ): Result<PosLoginResult.MasterOtpRequired> =
+        Result.failure(IllegalStateException("Master login is not available"))
+
+    override suspend fun resendMasterOtp(
+        challengeId: String,
+        proof: MasterOtpProof,
+    ): Result<PosLoginResult.MasterOtpRequired> =
+        Result.failure(IllegalStateException("Master login is not available"))
+
+    override suspend fun verifyMasterOtp(challengeId: String, otp: String): Result<Session> =
+        Result.failure(IllegalStateException("Master login is not available"))
 
     override suspend fun logout() {
         preferences.clearSession()
