@@ -128,7 +128,7 @@ object AppConstants {
     const val THANK_YOU_DELAY_MS: Long = 800L
     const val DELIVERY_RING_TIMEOUT_MS: Long = 15 * 60_000L
     const val PARTNER_OFFER_ACCEPT_MS: Long = 15_000L
-    /** Retry backoff for registering the FCM token with the server. */
+    /** Retry backoff for registering the FCM token with the server, and for fetching the device token. */
     const val PUSH_REGISTER_RETRY_MS: Long = 15_000L
     /** Idle wait while partner is offline / logged out before rechecking socket duty. */
     const val PARTNER_OFFER_SOCKET_IDLE_MS: Long = 3_000L

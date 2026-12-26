@@ -78,6 +78,7 @@ fun main() {
     val messages = MessageCatalog(mongo)
     val push = PushService(config, mongo, messages)
     println(if (push.enabled) "Push: FCM HTTP v1 enabled (${push.projectId})" else "Push: disabled (set FCM_SERVICE_ACCOUNT_FILE or FCM_SERVICE_ACCOUNT_JSON)")
+    push.probe()
     val assetJanitor = org.bhargav.jansho.server.storage.AssetJanitor(mongo, storage, assetRefs)
     val store = AppStore(config, security, mongo, storage, assetRefs, push, assetJanitor)
     val support = SupportService(mongo, assetRefs, push)

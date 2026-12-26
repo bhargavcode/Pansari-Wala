@@ -48,8 +48,10 @@
         </activity>
         <service
             android:name="org.bhargav.jansho.notification.JanshoMessagingService"
+            android:directBootAware="true"
             android:exported="false">
-            <intent-filter>
+            <!-- Must outrank the SDK fallback service (priority -500) so data-only order pushes reach the app. -->
+            <intent-filter android:priority="999">
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>

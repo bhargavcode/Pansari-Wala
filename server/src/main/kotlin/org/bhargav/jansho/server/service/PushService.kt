@@ -125,6 +125,7 @@ class PushService(
     private val messages: MessageCatalog,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val expectedProjectId = config.firebaseProjectId
     private val tokenCol = mongo.db.getCollection<DeviceTokenDoc>("device_tokens")
     private val shopUserCol = mongo.db.getCollection<ShopUserDoc>("shop_users")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -142,6 +143,41 @@ class PushService(
 
     val enabled: Boolean get() = account != null
     val projectId: String get() = account?.projectId.orEmpty()
+
+    /**
+     * Confirms the service account can call FCM HTTP v1. [enabled] only means the JSON parsed;
+     * a CI key without `cloudmessaging.messages.create` still leaves every order push undelivered.
+     */
+    fun probe() {
+        if (!enabled) return
+        if (expectedProjectId.isNotBlank() && projectId != expectedProjectId) {
+            println("FCM project mismatch: credentials=$projectId expected=$expectedProjectId")
+        }
+        scope.launch {
+            val bearer = runCatching { oauthToken() }.getOrElse {
+                println("FCM probe auth failed: ${it.message}")
+                return@launch
+            }
+            val sa = account ?: return@launch
+            val payload = """{"validate_only":true,"message":{"token":"jansho-fcm-probe","data":{"event":"PROBE"}}}"""
+            runCatching {
+                val response = http.post("https://fcm.googleapis.com/v1/projects/${sa.projectId}/messages:send") {
+                    bearerAuth(bearer)
+                    contentType(ContentType.Application.Json)
+                    setBody(payload)
+                }
+                val text = response.bodyAsText()
+                when {
+                    response.status.value == 401 || response.status.value == 403 ||
+                        text.contains("PERMISSION_DENIED") ||
+                        text.contains("cloudmessaging.messages.create") ->
+                        println("FCM probe failed: service account cannot send (${response.status.value})")
+                    else ->
+                        println("FCM probe: credentials can call messages:send (${response.status.value})")
+                }
+            }.onFailure { println("FCM probe error: ${it.message}") }
+        }
+    }
 
     fun register(
         token: String,
@@ -474,6 +510,7 @@ class PushService(
                 println("FCM: no device tokens matched this event")
                 return@launch
             }
+            println("FCM: sending to ${tokens.size} device(s)")
             val bearer = runCatching { oauthToken() }.getOrElse {
                 println("FCM auth failed: ${it.message}")
                 return@launch
@@ -511,8 +548,9 @@ class PushService(
                     }
                 }
                 // Android is data-only: the app shows localized alerts and applies the update itself.
+                // HIGH so doze / backgrounded apps still apply order status without a manual refresh.
                 putJsonObject("android") {
-                    put("priority", if (alert != null) "HIGH" else "NORMAL")
+                    put("priority", "HIGH")
                     put("ttl", PUSH_TTL)
                     put("collapse_key", collapse)
                 }
@@ -524,7 +562,7 @@ class PushService(
                             put("apns-collapse-id", collapse)
                         } else {
                             put("apns-push-type", "background")
-                            put("apns-priority", "5")
+                            put("apns-priority", "10")
                         }
                     }
                     putJsonObject("payload") {
@@ -552,9 +590,7 @@ class PushService(
                 response.status.isSuccess() -> SendResult.OK
                 else -> {
                     val text = response.bodyAsText()
-                    val dead = response.status.value == 404 ||
-                        text.contains("UNREGISTERED") ||
-                        (response.status.value == 400 && text.contains("registration token", ignoreCase = true))
+                    val dead = response.status.value == 404 || text.contains("UNREGISTERED")
                     if (!dead) println("FCM send failed (${response.status.value}): ${text.take(300)}")
                     if (dead) SendResult.DEAD_TOKEN else SendResult.FAILED
                 }

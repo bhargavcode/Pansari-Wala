@@ -1,10 +1,12 @@
 package org.bhargav.jansho.notification
 
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.bhargav.jansho.api.JanshoApi
 import org.bhargav.jansho.data.local.AppPreferences
 import org.bhargav.jansho.product.AppProduct
@@ -20,7 +22,18 @@ class PushRegistrar(
 ) {
     suspend fun run(product: AppProduct) {
         val platform = pushPlatform ?: return
-        requestPushToken()
+        coroutineScope {
+            launch {
+                while (PushSignals.token.value.isNullOrBlank()) {
+                    requestPushToken()
+                    delay(AppConstants.PUSH_REGISTER_RETRY_MS)
+                }
+            }
+            syncRegistration(platform)
+        }
+    }
+
+    private suspend fun syncRegistration(platform: String) {
         val session = preferences.accessToken
             .map { jwt -> jwt?.takeIf { it.startsWith(AppConstants.JWT_PREFIX) } }
             .distinctUntilChanged()

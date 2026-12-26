@@ -7,8 +7,11 @@ actual val pushPlatform: String? = AppConstants.Push.PLATFORM_ANDROID
 
 actual fun requestPushToken() {
     runCatching {
-        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-            if (!token.isNullOrBlank()) PushSignals.token.value = token
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            val token = task.result
+            if (task.isSuccessful && !token.isNullOrBlank()) {
+                PushSignals.token.value = token
+            }
         }
     }
 }
