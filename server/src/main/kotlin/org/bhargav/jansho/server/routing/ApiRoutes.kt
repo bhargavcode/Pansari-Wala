@@ -171,6 +171,7 @@ fun Route.apiRoutes(
                 minUserSearchRadiusKm = store.platformSettings().minUserSearchRadiusKm,
                 maintenance = maintenance,
                 maintenanceMessage = maintenanceMessage,
+                pushEnabled = push.enabled,
             ),
         )
     }

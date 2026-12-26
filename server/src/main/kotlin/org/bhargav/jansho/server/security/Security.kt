@@ -66,14 +66,16 @@ class Security(
         shopId: String? = null,
         displayName: String? = null,
         ttlSeconds: Long = 60L * 60L * 24L * 7L,
-    ): String = JWT.create()
-        .withIssuer(config.jwtIssuer)
-        .withSubject(subject)
-        .withClaim("role", role)
-        .withClaim("shopId", shopId)
-        .withClaim("name", displayName)
-        .withExpiresAt(Date.from(Instant.now().plusSeconds(ttlSeconds)))
-        .sign(algorithm)
+    ): String {
+        val jwt = JWT.create()
+            .withIssuer(config.jwtIssuer)
+            .withSubject(subject)
+            .withClaim("role", role)
+            .withClaim("name", displayName)
+            .withExpiresAt(Date.from(Instant.now().plusSeconds(ttlSeconds)))
+        if (!shopId.isNullOrBlank()) jwt.withClaim("shopId", shopId)
+        return jwt.sign(algorithm)
+    }
 
     fun verifier() = JWT.require(algorithm).withIssuer(config.jwtIssuer).build()
 

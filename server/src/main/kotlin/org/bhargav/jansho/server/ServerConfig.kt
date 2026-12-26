@@ -178,11 +178,18 @@ data class ServerConfig(
             uri.substringAfter("://").substringAfter("@").substringBefore("/").substringBefore("?")
 
         private fun fcmServiceAccountFromEnv(): String {
-            env("FCM_SERVICE_ACCOUNT_JSON", "").takeIf { it.isNotBlank() }?.let { return it }
+            env("FCM_SERVICE_ACCOUNT_JSON", "").takeIf { it.isNotBlank() }?.let { return it.trim().trimStart('\uFEFF') }
             val path = env("FCM_SERVICE_ACCOUNT_FILE", env("GOOGLE_APPLICATION_CREDENTIALS", ""))
             if (path.isBlank()) return ""
             val file = java.io.File(path)
-            return if (file.isFile) file.readText() else ""
+            return runCatching {
+                if (!file.isFile) {
+                    println("FCM file missing: $path")
+                    ""
+                } else {
+                    file.readText().trim().trimStart('\uFEFF')
+                }
+            }.onFailure { println("FCM file unreadable: ${it.message}") }.getOrDefault("")
         }
 
         private fun env(key: String, default: String): String =

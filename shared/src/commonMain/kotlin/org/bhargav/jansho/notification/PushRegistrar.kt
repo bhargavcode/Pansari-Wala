@@ -26,11 +26,15 @@ class PushRegistrar(
             .distinctUntilChanged()
         // Re-registers on language change: the server sends iOS tray alert text in the registered language.
         val language = preferences.userSettings.map { it.language }.distinctUntilChanged()
+        var hadSession = false
         combine(session, PushSignals.token, language) { jwt, token, _ -> jwt to token }
             .collectLatest { (jwt, token) ->
                 when {
-                    jwt == null -> unregister()
-                    token != null -> register(token, platform)
+                    jwt == null -> if (hadSession) unregister()
+                    token != null -> {
+                        hadSession = true
+                        register(token, platform)
+                    }
                 }
             }
     }

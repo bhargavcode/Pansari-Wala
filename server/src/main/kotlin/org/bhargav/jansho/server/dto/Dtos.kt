@@ -14,6 +14,7 @@ data class PublicConfigDto(
     /** Master switch. Apps cover every screen while this is true. */
     val maintenance: Boolean = false,
     val maintenanceMessage: String = "",
+    val pushEnabled: Boolean = false,
 )
 
 @Serializable

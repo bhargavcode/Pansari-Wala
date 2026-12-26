@@ -77,6 +77,10 @@ if [[ -n "${FCM_SERVICE_ACCOUNT_JSON:-}" ]]; then
   ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" "
     set -e
     mv '${REMOTE_FCM}.tmp' '${REMOTE_FCM}'
+    SERVICE_USER=\$(systemctl show -p User --value '${EC2_SERVICE_NAME}' 2>/dev/null || true)
+    if [[ -n \"\$SERVICE_USER\" && \"\$SERVICE_USER\" != root ]]; then
+      sudo chown \"\$SERVICE_USER:\$SERVICE_USER\" '${REMOTE_FCM}' || true
+    fi
     chmod 600 '${REMOTE_FCM}'
     touch '${REMOTE_ENV}' && chmod 600 '${REMOTE_ENV}'
     tmp=\$(mktemp)

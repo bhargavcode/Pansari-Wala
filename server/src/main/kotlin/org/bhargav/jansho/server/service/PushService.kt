@@ -6,6 +6,7 @@ import com.mongodb.client.model.Filters.and
 import com.mongodb.client.model.Filters.eq
 import com.mongodb.client.model.Filters.`in`
 import com.mongodb.client.model.Filters.ne
+import com.mongodb.client.model.Filters.or
 import com.mongodb.client.model.ReplaceOptions
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -35,6 +36,7 @@ import kotlinx.serialization.json.putJsonObject
 import org.bhargav.jansho.server.ServerConfig
 import org.bhargav.jansho.server.db.DeviceTokenDoc
 import org.bhargav.jansho.server.db.MongoApp
+import org.bhargav.jansho.server.db.ShopUserDoc
 import org.bhargav.jansho.server.i18n.MessageCatalog
 import org.bhargav.jansho.server.i18n.RequestLanguage
 import java.security.KeyFactory
@@ -124,6 +126,7 @@ class PushService(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val tokenCol = mongo.db.getCollection<DeviceTokenDoc>("device_tokens")
+    private val shopUserCol = mongo.db.getCollection<ShopUserDoc>("shop_users")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val account = parseServiceAccount(config.fcmServiceAccountJson)
     private val http = HttpClient(CIO) {
@@ -138,6 +141,7 @@ class PushService(
     @Volatile private var accessTokenExpiresAt: Long = 0
 
     val enabled: Boolean get() = account != null
+    val projectId: String get() = account?.projectId.orEmpty()
 
     fun register(
         token: String,
@@ -149,6 +153,8 @@ class PushService(
     ) {
         require(token.isNotBlank() && token.length <= 4_096) { "Invalid push token" }
         val device = deviceId?.takeIf { it.isNotBlank() }?.take(64)
+        val resolvedShopId = shopId?.takeIf { it.isNotBlank() && it != "null" }
+            ?: shopUserCol.find(eq("_id", principalId)).firstOrNull()?.shopId
         if (device != null) {
             tokenCol.deleteMany(and(eq("deviceId", device), ne("_id", token)))
         }
@@ -158,7 +164,7 @@ class PushService(
                 token = token,
                 principalId = principalId,
                 role = role,
-                shopId = shopId,
+                shopId = resolvedShopId,
                 platform = platform.take(16),
                 updatedAt = System.currentTimeMillis(),
                 deviceId = device,
@@ -191,7 +197,7 @@ class PushService(
             "customerName" to update.customerName,
         )
         send(
-            and(eq("role", "SHOP"), eq("shopId", update.shopId)),
+            shopTokenFilter(update.shopId),
             PushMessage(update.orderId, data, shopAlert(update)),
         )
         if (!update.customerId.isNullOrBlank() && update.previousStatus != null) {
@@ -289,7 +295,7 @@ class PushService(
             },
             listOfNotNull(amount, payer, intentId, utr?.takeIf { it.isNotBlank() }),
         )
-        send(and(eq("role", "SHOP"), eq("shopId", shopId)), PushMessage(intentId, data, alert))
+        send(shopTokenFilter(shopId), PushMessage(intentId, data, alert))
     }
 
     /** Automatic udhaar reminder to a borrower who uses the customer app. */
@@ -446,11 +452,28 @@ class PushService(
         return Alert(kind, "${PushContract.KEY_PREFIX_STATUS}:${u.orderId}:$kind", text.first, text.second, listOf(shop))
     }
 
+    private fun shopTokenFilter(shopId: String): org.bson.conversions.Bson {
+        val staffIds = runCatching {
+            shopUserCol.find(eq("shopId", shopId)).toList().map { it.id }
+        }.getOrDefault(emptyList())
+        val byShop = and(eq("role", "SHOP"), eq("shopId", shopId))
+        return if (staffIds.isEmpty()) byShop
+        else or(byShop, and(eq("role", "SHOP"), `in`("principalId", staffIds)))
+    }
+
     private fun send(filter: org.bson.conversions.Bson, message: PushMessage) {
-        if (!enabled) return
+        if (!enabled) {
+            println("FCM skipped: push is disabled")
+            return
+        }
         scope.launch {
-            val tokens = runCatching { tokenCol.find(filter).toList() }.getOrDefault(emptyList())
-            if (tokens.isEmpty()) return@launch
+            val tokens = runCatching { tokenCol.find(filter).toList() }.onFailure {
+                println("FCM token lookup failed: ${it.message}")
+            }.getOrDefault(emptyList())
+            if (tokens.isEmpty()) {
+                println("FCM: no device tokens matched this event")
+                return@launch
+            }
             val bearer = runCatching { oauthToken() }.getOrElse {
                 println("FCM auth failed: ${it.message}")
                 return@launch
@@ -585,7 +608,7 @@ class PushService(
     private fun parseServiceAccount(raw: String): ServiceAccount? {
         if (raw.isBlank()) return null
         return runCatching {
-            val obj = json.parseToJsonElement(raw).jsonObject
+            val obj = json.parseToJsonElement(raw.trim().trimStart('\uFEFF')).jsonObject
             val pem = obj.getValue("private_key").jsonPrimitive.content
             val der = Base64.getDecoder().decode(
                 pem.replace("-----BEGIN PRIVATE KEY-----", "")
