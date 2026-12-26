@@ -2836,4 +2836,5 @@
     <string name="master_sponsor_step">हर आगे के स्थान पर कमी (₹)</string>
     <string name="master_sponsor_min_days">सबसे कम बुकिंग (दिन)</string>
     <string name="master_sponsor_max_days">सबसे लंबी बुकिंग (दिन)</string>
+    <string name="pos_home_quick_actions">त्वरित काम</string>
 </resources>

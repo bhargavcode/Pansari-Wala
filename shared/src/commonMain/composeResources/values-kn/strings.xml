@@ -2836,4 +2836,5 @@
     <string name="master_sponsor_step">ನಂತರದ ಪ್ರತಿ ಸ್ಥಾನಕ್ಕೆ ಕಡಿತ (₹)</string>
     <string name="master_sponsor_min_days">ಕನಿಷ್ಠ ಬುಕಿಂಗ್ (ದಿನ)</string>
     <string name="master_sponsor_max_days">ಗರಿಷ್ಠ ಬುಕಿಂಗ್ (ದಿನ)</string>
+    <string name="pos_home_quick_actions">ತ್ವರಿತ ಕೆಲಸಗಳು</string>
 </resources>

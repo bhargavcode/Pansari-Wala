@@ -2900,4 +2900,5 @@
     <string name="master_sponsor_step">Less for each later place (₹)</string>
     <string name="master_sponsor_min_days">Shortest booking (days)</string>
     <string name="master_sponsor_max_days">Longest booking (days)</string>
+    <string name="pos_home_quick_actions">Quick actions</string>
 </resources>

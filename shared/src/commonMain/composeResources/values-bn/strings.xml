@@ -2836,4 +2836,5 @@
     <string name="master_sponsor_step">পরের প্রতিটি স্থানে কম (₹)</string>
     <string name="master_sponsor_min_days">সবচেয়ে কম বুকিং (দিন)</string>
     <string name="master_sponsor_max_days">সবচেয়ে বেশি বুকিং (দিন)</string>
+    <string name="pos_home_quick_actions">দ্রুত কাজ</string>
 </resources>

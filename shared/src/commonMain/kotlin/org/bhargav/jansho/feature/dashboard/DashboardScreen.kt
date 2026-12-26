@@ -3,8 +3,10 @@ package org.bhargav.jansho.feature.dashboard
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.bhargav.jansho.feature.order.SubscriptionRenewBanner
 import org.bhargav.jansho.feature.search.GlobalSearchBar
 import org.bhargav.jansho.feature.search.SearchCommand
@@ -78,9 +80,11 @@ import org.bhargav.jansho.util.asQuantity
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -115,6 +119,8 @@ import org.bhargav.jansho.generated.resources.no_orders_yet
 import org.bhargav.jansho.generated.resources.orders_workspace_title
 import org.bhargav.jansho.generated.resources.profile_title
 import org.bhargav.jansho.generated.resources.online_orders_title
+import org.bhargav.jansho.generated.resources.pos_more_borrowers_title
+import org.bhargav.jansho.generated.resources.printer_title
 import org.bhargav.jansho.generated.resources.recent_orders_subtitle
 import org.bhargav.jansho.generated.resources.reports_title
 import org.bhargav.jansho.generated.resources.recent_orders_title
@@ -180,10 +186,16 @@ fun DashboardScreen(
         }
     }
 
-    val window = LocalWindowInfo.current.containerSize
-    val landscape = window.width > window.height
     var railExpanded by rememberSaveable { mutableStateOf(true) }
-    val content = @Composable { contentModifier: Modifier ->
+    var lastWide by rememberSaveable { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val newOnline = org.bhargav.jansho.feature.order.rememberNewOnlineOrderCount()
+    LifecycleResumeEffect(Unit) {
+        focusManager.clearFocus()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) { viewModel.refreshUdhaarDue() }
+    val content = @Composable { contentModifier: Modifier, wide: Boolean ->
         Box(contentModifier) {
             JanshoScreen(
                 error = state.errorBannerOrNull(),
@@ -221,6 +233,8 @@ fun DashboardScreen(
                         data = data,
                         access = access,
                         billing = billing,
+                        udhaarDue = udhaarDue,
+                        wide = wide,
                         onCreateOrder = onCreateOrder,
                         onEditOrder = onEditOrder,
                         onOpenOrder = onOpenOrder,
@@ -228,69 +242,95 @@ fun DashboardScreen(
                         onOpenOnlineOrders = onOpenOnlineOrders,
                         onOpenReports = onOpenReports,
                         onOpenPrinter = onOpenPrinter,
+                        onOpenBorrowers = onOpenBorrowers,
+                        onOpenInventory = onShowFullInventory,
+                        onOpenProduct = onOpenProduct,
+                        onShowLowStockList = onShowLowStockList,
                         onOpenSubscription = onOpenSubscription,
                     )
                 }
             }
         }
     }
-    // Content keeps one slot in both orientations so tab scroll/local state survives rotation.
-    Row(Modifier.fillMaxSize()) {
-        if (landscape) {
-            val destinations = tabs.map { item ->
-                RailItem(stringResource(item.labelRes), item.icon, selected = tab == item, onClick = { tab = item })
-            }
-            val shortcuts = buildList {
-                if (access.can(ShopPermission.BILLING)) {
-                    add(RailItem(stringResource(Res.string.orders_workspace_title), Icons.AutoMirrored.Filled.ReceiptLong, onClick = onOpenOrdersWorkspace))
-                }
-                if (access.can(ShopPermission.ONLINE_ORDERS)) {
-                    add(RailItem(stringResource(Res.string.online_orders_title), Icons.Default.ShoppingBag, onClick = onOpenOnlineOrders))
-                }
-                if (access.can(ShopPermission.VIEW_REPORTS)) {
-                    add(RailItem(stringResource(Res.string.reports_title), Icons.Default.BarChart, onClick = onOpenReports))
-                }
-            }
-            PosNavRail(
-                expanded = railExpanded,
-                onToggle = { railExpanded = !railExpanded },
-                destinations = destinations,
-                shortcuts = shortcuts,
-                onNewOrder = onCreateOrder.takeIf { access.can(ShopPermission.BILLING) },
-            )
+    // Measure the dashboard itself so returning from an order cannot drop the menu when
+    // window size is briefly stale. Keep the last known wide/narrow chrome if size is 0.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sizeReady = maxWidth > 0.dp && maxHeight > 0.dp
+        val wideNow = sizeReady && (maxWidth > maxHeight || maxWidth >= 840.dp)
+        LaunchedEffect(sizeReady, wideNow) {
+            if (sizeReady) lastWide = wideNow
         }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            GlobalSearchBar(
-                onOpen = { hit ->
-                    when (hit) {
-                        is SearchHit.ProductHit -> onOpenProduct(hit.product.id)
-                        is SearchHit.OrderHit -> onOpenOrder(hit.order.id)
-                        is SearchHit.Command -> when (hit.command) {
-                            SearchCommand.NEW_SALE -> onCreateOrder()
-                            SearchCommand.ORDERS -> onOpenOrdersWorkspace()
-                            SearchCommand.ONLINE_ORDERS -> onOpenOnlineOrders()
-                            SearchCommand.INVENTORY -> onShowFullInventory()
-                            SearchCommand.LOW_STOCK -> onShowLowStockList()
-                            SearchCommand.SUPPLIERS -> onOpenSuppliers()
-                            SearchCommand.REPORTS -> onOpenReports()
-                            SearchCommand.UDHAAR -> onOpenBorrowers()
-                            SearchCommand.PRINTER -> onOpenPrinter()
-                            SearchCommand.SETTINGS -> onOpenSettings()
-                            SearchCommand.PROFILE -> onOpenProfile()
-                        }
+        val useRail = if (sizeReady) wideNow else lastWide
+        Row(Modifier.fillMaxSize()) {
+            if (useRail) {
+                val destinations = tabs.map { item ->
+                    RailItem(stringResource(item.labelRes), item.icon, selected = tab == item, onClick = { tab = item })
+                }
+                val shortcuts = buildList {
+                    if (access.can(ShopPermission.BILLING)) {
+                        add(RailItem(stringResource(Res.string.orders_workspace_title), Icons.AutoMirrored.Filled.ReceiptLong, onClick = onOpenOrdersWorkspace))
                     }
-                },
-            )
-            content(Modifier.weight(1f).fillMaxWidth())
-            if (!landscape) NavigationBar {
-                tabs.forEach { item ->
-                    val label = stringResource(item.labelRes)
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = label) },
-                        label = { Text(label) },
-                    )
+                    if (access.can(ShopPermission.ONLINE_ORDERS)) {
+                        add(
+                            RailItem(
+                                stringResource(Res.string.online_orders_title),
+                                Icons.Default.ShoppingBag,
+                                badge = newOnline.takeIf { it > 0 }?.toString(),
+                                onClick = onOpenOnlineOrders,
+                            ),
+                        )
+                    }
+                    if (access.can(ShopPermission.VIEW_REPORTS)) {
+                        add(RailItem(stringResource(Res.string.reports_title), Icons.Default.BarChart, onClick = onOpenReports))
+                    }
+                    if (access.can(ShopPermission.VIEW_REPORTS) || access.can(ShopPermission.BILLING)) {
+                        add(RailItem(stringResource(Res.string.pos_more_borrowers_title), Icons.Default.AccountBalanceWallet, onClick = onOpenBorrowers))
+                    }
+                    if (access.can(ShopPermission.BILLING) || access.can(ShopPermission.PRINT_REPORTS) || access.can(ShopPermission.SETTINGS)) {
+                        add(RailItem(stringResource(Res.string.printer_title), Icons.Default.Print, onClick = onOpenPrinter))
+                    }
+                }
+                PosNavRail(
+                    expanded = railExpanded,
+                    onToggle = { railExpanded = !railExpanded },
+                    destinations = destinations,
+                    shortcuts = shortcuts,
+                    onNewOrder = onCreateOrder.takeIf { access.can(ShopPermission.BILLING) },
+                )
+            }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                GlobalSearchBar(
+                    onOpen = { hit ->
+                        when (hit) {
+                            is SearchHit.ProductHit -> onOpenProduct(hit.product.id)
+                            is SearchHit.OrderHit -> onOpenOrder(hit.order.id)
+                            is SearchHit.Command -> when (hit.command) {
+                                SearchCommand.NEW_SALE -> onCreateOrder()
+                                SearchCommand.ORDERS -> onOpenOrdersWorkspace()
+                                SearchCommand.ONLINE_ORDERS -> onOpenOnlineOrders()
+                                SearchCommand.INVENTORY -> onShowFullInventory()
+                                SearchCommand.LOW_STOCK -> onShowLowStockList()
+                                SearchCommand.SUPPLIERS -> onOpenSuppliers()
+                                SearchCommand.REPORTS -> onOpenReports()
+                                SearchCommand.UDHAAR -> onOpenBorrowers()
+                                SearchCommand.PRINTER -> onOpenPrinter()
+                                SearchCommand.SETTINGS -> onOpenSettings()
+                                SearchCommand.PROFILE -> onOpenProfile()
+                            }
+                        }
+                    },
+                )
+                content(Modifier.weight(1f).fillMaxWidth(), useRail)
+                if (!useRail) NavigationBar {
+                    tabs.forEach { item ->
+                        val label = stringResource(item.labelRes)
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            icon = { Icon(item.icon, contentDescription = label) },
+                            label = { Text(label) },
+                        )
+                    }
                 }
             }
         }
@@ -316,6 +356,8 @@ private fun PosHomeTab(
     data: DashboardData,
     access: ShopAccess,
     billing: ShopBillingDto?,
+    udhaarDue: Double?,
+    wide: Boolean,
     onCreateOrder: () -> Unit,
     onEditOrder: (String) -> Unit,
     onOpenOrder: (String) -> Unit = {},
@@ -323,8 +365,33 @@ private fun PosHomeTab(
     onOpenOnlineOrders: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenPrinter: () -> Unit,
+    onOpenBorrowers: () -> Unit,
+    onOpenInventory: () -> Unit,
+    onOpenProduct: (String) -> Unit,
+    onShowLowStockList: () -> Unit,
     onOpenSubscription: () -> Unit,
 ) {
+        if (wide) {
+            PosWideHomeTab(
+                data = data,
+                access = access,
+                billing = billing,
+                udhaarDue = udhaarDue,
+                onCreateOrder = onCreateOrder,
+                onEditOrder = onEditOrder,
+                onOpenOrder = onOpenOrder,
+                onOpenOrdersWorkspace = onOpenOrdersWorkspace,
+                onOpenOnlineOrders = onOpenOnlineOrders,
+                onOpenReports = onOpenReports,
+                onOpenPrinter = onOpenPrinter,
+                onOpenBorrowers = onOpenBorrowers,
+                onOpenInventory = onOpenInventory,
+                onOpenProduct = onOpenProduct,
+                onShowLowStockList = onShowLowStockList,
+                onOpenSubscription = onOpenSubscription,
+            )
+            return
+        }
         AdaptivePane(Modifier.fillMaxSize()) { widthClass ->
             LazyColumn(
                 modifier = Modifier

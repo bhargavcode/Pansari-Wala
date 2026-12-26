@@ -120,6 +120,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.LifecycleEventEffect
 import org.bhargav.jansho.designsystem.AdaptivePane
 import org.bhargav.jansho.designsystem.JanshoScreen
@@ -220,6 +221,8 @@ fun OrderEditorScreen(
     LaunchedEffect(viewModel) { viewModel.refreshEntitlements() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopListeningIfActive() }
     DisposableEffect(viewModel) { onDispose { viewModel.stopListeningIfActive() } }
+    val focusManager = LocalFocusManager.current
+    DisposableEffect(Unit) { onDispose { focusManager.clearFocus() } }
     LaunchedEffect(state.saved) { if (state.saved) onSaved() }
     if (state.showPaymentPicker) {
         PosPaymentSheet(state = state, viewModel = viewModel)

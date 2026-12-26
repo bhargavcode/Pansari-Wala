@@ -2836,4 +2836,5 @@
     <string name="master_sponsor_step">ਹਰ ਅਗਲੀ ਥਾਂ ਤੇ ਘਾਟ (₹)</string>
     <string name="master_sponsor_min_days">ਸਭ ਤੋਂ ਛੋਟੀ ਬੁਕਿੰਗ (ਦਿਨ)</string>
     <string name="master_sponsor_max_days">ਸਭ ਤੋਂ ਲੰਬੀ ਬੁਕਿੰਗ (ਦਿਨ)</string>
+    <string name="pos_home_quick_actions">ਤੁਰੰਤ ਕੰਮ</string>
 </resources>
