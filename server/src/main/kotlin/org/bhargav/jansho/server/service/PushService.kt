@@ -37,6 +37,8 @@ import org.bhargav.jansho.server.ServerConfig
 import org.bhargav.jansho.server.db.DeviceTokenDoc
 import org.bhargav.jansho.server.db.MongoApp
 import org.bhargav.jansho.server.db.ShopUserDoc
+import org.bhargav.jansho.server.dto.PushTestDevice
+import org.bhargav.jansho.server.dto.PushTestResponse
 import org.bhargav.jansho.server.i18n.MessageCatalog
 import org.bhargav.jansho.server.i18n.RequestLanguage
 import java.security.KeyFactory
@@ -173,7 +175,7 @@ class PushService(
                     response.status.value == 401 || response.status.value == 403 ||
                         text.contains("PERMISSION_DENIED") ||
                         text.contains("cloudmessaging.messages.create") ->
-                        println("FCM probe failed: service account cannot send (${response.status.value})")
+                        println("FCM probe failed: ${fcmError(response.status.value, text)}")
                     else ->
                         println("FCM probe: credentials can call messages:send (${response.status.value})")
                 }
@@ -427,7 +429,7 @@ class PushService(
                 println("FCM auth failed: ${it.message}")
                 return@launch
             }
-            sendOne(bearer, token, PushMessage(phone, data, alert).localized(RequestLanguage.ENGLISH))
+            sendOne(bearer, token, PushMessage(phone, data, alert).localized(RequestLanguage.ENGLISH)).result
         }
     }
 
@@ -520,7 +522,7 @@ class PushService(
             }
             var sent = 0
             val dead = tokens.filter { doc ->
-                when (sendOne(bearer, doc.token, message.localized(doc.language))) {
+                when (sendOne(bearer, doc.token, message.localized(doc.language)).result) {
                     SendResult.OK -> {
                         sent++
                         false
@@ -545,10 +547,72 @@ class PushService(
         )
     }
 
+    /**
+     * Sends a tray alert to every device registered for [principalId] and waits for FCM.
+     * Used by `POST /push/test` so a caller can see token match, send counts, and the FCM error.
+     */
+    suspend fun sendTest(principalId: String, title: String?, body: String?): PushTestResponse {
+        val devices = runCatching { tokenCol.find(eq("principalId", principalId)).toList() }
+            .getOrDefault(emptyList())
+        val listed = devices.map { PushTestDevice(it.role, it.platform, !it.shopId.isNullOrBlank()) }
+        if (!enabled) {
+            return PushTestResponse(false, false, projectId, devices.size, 0, 0, 0, listed, "FCM is not configured")
+        }
+        if (devices.isEmpty()) {
+            return PushTestResponse(false, true, projectId, 0, 0, 0, 0, listed, "No device tokens registered for this login")
+        }
+        val bearer = runCatching { oauthToken() }.getOrElse {
+            return PushTestResponse(false, true, projectId, devices.size, 0, devices.size, 0, listed, "FCM auth failed: ${it.message}")
+        }
+        val alertTitle = title?.trim()?.takeIf { it.isNotEmpty() } ?: "Jansho test"
+        val alertBody = body?.trim()?.takeIf { it.isNotEmpty() } ?: "Server push reached this device."
+        val data = mapOf("event" to "PUSH_TEST")
+        var sent = 0
+        var failed = 0
+        var dead = 0
+        var lastError: String? = null
+        val deadTokens = mutableListOf<String>()
+        for (doc in devices) {
+            val message = PushMessage(
+                "push-test",
+                data,
+                Alert("PUSH_TEST", "PUSH_TEST:$principalId", alertTitle, alertBody),
+            ).localized(doc.language)
+            val outcome = sendOne(bearer, doc.token, message)
+            when (outcome.result) {
+                SendResult.OK -> sent++
+                SendResult.DEAD_TOKEN -> {
+                    dead++
+                    deadTokens += doc.token
+                    lastError = outcome.error
+                }
+                SendResult.FAILED -> {
+                    failed++
+                    lastError = outcome.error
+                }
+            }
+        }
+        if (deadTokens.isNotEmpty()) runCatching { tokenCol.deleteMany(`in`("_id", deadTokens)) }
+        println("FCM test: sent $sent/${devices.size} failed=$failed dead=$dead")
+        return PushTestResponse(
+            ok = sent > 0 && failed == 0 && dead == 0,
+            enabled = true,
+            projectId = projectId,
+            tokens = devices.size,
+            sent = sent,
+            failed = failed,
+            dead = dead,
+            devices = listed,
+            error = lastError,
+        )
+    }
+
     private enum class SendResult { OK, DEAD_TOKEN, FAILED }
 
-    private suspend fun sendOne(bearer: String, token: String, message: PushMessage): SendResult {
-        val sa = account ?: return SendResult.FAILED
+    private data class SendOutcome(val result: SendResult, val error: String? = null)
+
+    private suspend fun sendOne(bearer: String, token: String, message: PushMessage): SendOutcome {
+        val sa = account ?: return SendOutcome(SendResult.FAILED, "FCM is not configured")
         val alert = message.alert
         val collapse = (alert?.key ?: "${PushContract.EVENT_ORDER_UPDATE}:${message.orderId}").take(64)
         val payload = buildJsonObject {
@@ -615,18 +679,29 @@ class PushService(
                 setBody(payload.toString())
             }
             when {
-                response.status.isSuccess() -> SendResult.OK
+                response.status.isSuccess() -> SendOutcome(SendResult.OK)
                 else -> {
                     val text = response.bodyAsText()
                     val dead = response.status.value == 404 || text.contains("UNREGISTERED")
-                    if (!dead) println("FCM send failed (${response.status.value}): ${text.take(300)}")
-                    if (dead) SendResult.DEAD_TOKEN else SendResult.FAILED
+                    val error = fcmError(response.status.value, text)
+                    if (!dead) println("FCM send failed: $error")
+                    SendOutcome(if (dead) SendResult.DEAD_TOKEN else SendResult.FAILED, error)
                 }
             }
         }.getOrElse {
             println("FCM send error: ${it.message}")
-            SendResult.FAILED
+            SendOutcome(SendResult.FAILED, it.message)
         }
+    }
+
+    /** Status + FCM error code/message only; strips long token-like strings. */
+    private fun fcmError(status: Int, body: String): String {
+        val err = runCatching { json.parseToJsonElement(body).jsonObject["error"]?.jsonObject }.getOrNull()
+        val code = err?.get("status")?.jsonPrimitive?.content
+        val message = err?.get("message")?.jsonPrimitive?.content
+            ?.replace(Regex("[A-Za-z0-9_:-]{40,}"), "[redacted]")
+            ?.take(180)
+        return listOfNotNull("HTTP $status", code, message).joinToString(" ")
     }
 
     private suspend fun oauthToken(): String {

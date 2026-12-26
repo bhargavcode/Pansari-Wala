@@ -86,6 +86,7 @@ import org.bhargav.jansho.server.dto.PickupRequest
 import org.bhargav.jansho.server.dto.PlaceOrderRequest
 import org.bhargav.jansho.server.dto.PublicConfigDto
 import org.bhargav.jansho.server.dto.PushRegisterRequest
+import org.bhargav.jansho.server.dto.PushTestRequest
 import org.bhargav.jansho.server.dto.PushUnregisterRequest
 import org.bhargav.jansho.server.dto.QuoteRequest
 import org.bhargav.jansho.server.dto.RateOrderRequest
@@ -336,6 +337,15 @@ fun Route.apiRoutes(
                 deviceId = body.deviceId,
             )
             call.respond(OkResponse())
+        }
+        post("/push/test") {
+            val body = runCatching { call.receive<PushTestRequest>() }.getOrDefault(PushTestRequest())
+            val payload = call.payload()
+            call.respond(
+                withContext(Dispatchers.IO) {
+                    push.sendTest(payload.subject.orEmpty(), body.title, body.body)
+                },
+            )
         }
         post("/app/install") {
             val body = call.receive<AppInstallRequest>()

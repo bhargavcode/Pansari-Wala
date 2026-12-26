@@ -132,6 +132,25 @@ data class PushRegisterRequest(val token: String, val platform: String, val devi
 data class PushUnregisterRequest(val token: String)
 
 @Serializable
+data class PushTestRequest(val title: String? = null, val body: String? = null)
+
+@Serializable
+data class PushTestDevice(val role: String, val platform: String, val shop: Boolean)
+
+@Serializable
+data class PushTestResponse(
+    val ok: Boolean,
+    val enabled: Boolean,
+    val projectId: String,
+    val tokens: Int,
+    val sent: Int,
+    val failed: Int,
+    val dead: Int,
+    val devices: List<PushTestDevice> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
 data class OtpRequest(
     val phone: String,
     val playIntegrityToken: String? = null,
