@@ -12,8 +12,8 @@ import org.koin.core.component.inject
 private const val TAG = "JanshoPush"
 
 /**
- * Server sends data-only messages on Android so this runs in foreground, background and after the
- * process was killed: open screens update from the payload and alerts are built locally (localized).
+ * Alert pushes include a notification tray payload so backgrounded apps show the same OS banner as
+ * FCM campaigns. Data still updates open screens when this callback runs in the foreground.
  */
 class JanshoMessagingService : FirebaseMessagingService(), KoinComponent {
     private val handler: PushMessageHandler by inject()
@@ -25,7 +25,8 @@ class JanshoMessagingService : FirebaseMessagingService(), KoinComponent {
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
         if (data.isEmpty()) return
-        // An uncaught exception here kills the whole app process, including the open partner/POS UI.
+        // This callback runs in the foreground, and for data-only messages in the background.
+        // Background notification+data is shown by the OS and does not land here.
         val handled = runCatching { runBlocking { handler.handle(data) } }
         if (handled.isFailure) {
             Log.e(TAG, "Push handle failed", handled.exceptionOrNull())

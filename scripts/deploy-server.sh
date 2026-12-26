@@ -114,3 +114,6 @@ if ! ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" "
   exit 1
 fi
 echo "Deploy complete (healthy)."
+# FCM probe / send results only exist in the service journal; print them after every deploy.
+ssh "${SSH_OPTS[@]}" "${EC2_USER}@${EC2_HOST}" \
+  "sudo journalctl -u '${EC2_SERVICE_NAME}' -n 200 --no-pager | grep -E 'Push:|FCM' || true"

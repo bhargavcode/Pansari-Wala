@@ -50,6 +50,8 @@ private const val DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"
 private const val ACCESS_TOKEN_TTL_S = 3_600L
 private const val ACCESS_TOKEN_REFRESH_MARGIN_MS = 120_000L
 private const val PUSH_TTL = "3600s"
+/** Must match Android `NotificationGateway` channel `jansho_default`. */
+private const val ANDROID_CHANNEL_ID = "jansho_default"
 /** Must match `AppConstants.Push.EVENT_REGISTRATION_REMINDER` in shared. */
 private const val EVENT_REGISTRATION_REMINDER = "REGISTRATION_REMINDER"
 /** Customer JWTs carry role `CUSTOMER`; `USER` kept for tokens registered by older builds. */
@@ -208,6 +210,7 @@ class PushService(
             ),
             ReplaceOptions().upsert(true),
         )
+        println("FCM registered role=$role shop=${!resolvedShopId.isNullOrBlank()} platform=${platform.take(16)}")
     }
 
     fun unregister(token: String) {
@@ -515,7 +518,18 @@ class PushService(
                 println("FCM auth failed: ${it.message}")
                 return@launch
             }
-            val dead = tokens.filter { doc -> sendOne(bearer, doc.token, message.localized(doc.language)) == SendResult.DEAD_TOKEN }
+            var sent = 0
+            val dead = tokens.filter { doc ->
+                when (sendOne(bearer, doc.token, message.localized(doc.language))) {
+                    SendResult.OK -> {
+                        sent++
+                        false
+                    }
+                    SendResult.DEAD_TOKEN -> true
+                    SendResult.FAILED -> false
+                }
+            }
+            println("FCM: sent $sent/${tokens.size}")
             if (dead.isNotEmpty()) runCatching { tokenCol.deleteMany(`in`("_id", dead.map { it.token })) }
         }
     }
@@ -547,12 +561,26 @@ class PushService(
                         put("key", alert.key)
                     }
                 }
-                // Android is data-only: the app shows localized alerts and applies the update itself.
-                // HIGH so doze / backgrounded apps still apply order status without a manual refresh.
+                // Campaign tests proved the phones can show FCM tray alerts. Data-only order pushes
+                // never used that OS path, so backgrounded apps stayed silent. Alert pushes now carry
+                // the same notification tray payload; data still updates open screens in the foreground.
+                if (alert != null) {
+                    putJsonObject("notification") {
+                        put("title", alert.title)
+                        put("body", alert.body)
+                    }
+                }
                 putJsonObject("android") {
                     put("priority", "HIGH")
                     put("ttl", PUSH_TTL)
                     put("collapse_key", collapse)
+                    if (alert != null) {
+                        putJsonObject("notification") {
+                            put("channel_id", ANDROID_CHANNEL_ID)
+                            put("sound", "default")
+                            put("notification_priority", "PRIORITY_HIGH")
+                        }
+                    }
                 }
                 putJsonObject("apns") {
                     putJsonObject("headers") {
